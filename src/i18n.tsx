@@ -275,6 +275,16 @@ const STRINGS = {
   perGame: { it: "/ partita", en: "/ game" },
   preparing: { it: "Preparazione della revisione…", en: "Preparing review…" },
   startingEngine: { it: "Avvio di Stockfish…", en: "Starting Stockfish…" },
+  engineDownloadTitle: {
+    it: "Preparo il motore…",
+    en: "Preparing the engine…",
+  },
+  engineDownloadBytes: { it: "{done} / {total}", en: "{done} / {total}" },
+  engineDownloadEta: { it: "≈ {time} rimanenti", en: "≈ {time} left" },
+  engineDownloadEtaUnknown: {
+    it: "calcolo del tempo…",
+    en: "estimating time…",
+  },
   cancel: { it: "annulla", en: "cancel" },
   navFirst: { it: "Prima posizione (Home)", en: "First position (Home)" },
   navBack: { it: "Indietro (←)", en: "Back (←)" },

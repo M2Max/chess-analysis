@@ -7,7 +7,7 @@ import { analyzeGame, terminalResult, type PositionResult } from "../engine/anal
 import { accuracyFromMoves, formatEval, multipvToMultiLines, type Category } from "../engine/classify";
 import { parsePgn, uciToSan, type ParsedGame } from "../engine/parse";
 import { parseClocks } from "../stats/pgnMeta";
-import { getEngine } from "../engine/engine";
+import { getEngine, prepareEngine } from "../engine/engine";
 import {
   accuracyFor,
   buildMainline,
@@ -20,6 +20,7 @@ import {
 import { comboRank, fetchAnalysis, putAnalysis, type CachedMove } from "../api/analysisCache";
 import { detectOpening, openingIndex, type Opening } from "../api/openings";
 import { usePreventPageZoom } from "../hooks/usePreventPageZoom";
+import { useEngineLoad } from "../hooks/useEngineLoad";
 import { useI18n } from "../i18n";
 import { CategorySymbol } from "./CategorySymbol";
 import { BoardSymbol } from "./BoardSymbol";
@@ -33,6 +34,7 @@ import { timeControlLabel } from "./GameList";
 import { MoveList } from "./MoveList";
 import { MoveStrip } from "./MoveStrip";
 import { EvalChart } from "./EvalChart";
+import { EngineProgress } from "./EngineProgress";
 import { Spinner } from "./Spinner";
 
 let genCounter = 0;
@@ -79,6 +81,8 @@ export function ReviewView({
   initialPly,
 }: Props) {
   const { t, locale } = useI18n();
+  /** engine asset download progress (first run on a device) */
+  const engineLoad = useEngineLoad(engineKind, threads);
   const [state, dispatch] = useReducer(reviewReducer, initialReviewState);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -159,6 +163,26 @@ export function ReviewView({
         return; // engine waits for the upgrade button
       }
       setOpening(null);
+      // Cache the engine assets first: the download is the slow part and it
+      // publishes progress in the board overlay while it runs.
+      //
+      // Own an AbortController for this phase too - the overlay's Cancel button
+      // aborts through abortRef, and without it a cancel during the download
+      // would still start the analysis once the assets landed.
+      const preloadCtrl = new AbortController();
+      abortRef.current = preloadCtrl;
+      try {
+        await prepareEngine(engineKind, threads);
+      } catch (e) {
+        if (cancelled || genRef.current !== gen || preloadCtrl.signal.aborted) return;
+        dispatch({
+          type: "ERROR",
+          gen,
+          message: e instanceof Error ? e.message : t("reviewFailed"),
+        });
+        return;
+      }
+      if (cancelled || genRef.current !== gen || preloadCtrl.signal.aborted) return;
       void runAnalysis(gen, engine, parsed);
     })();
 
@@ -300,8 +324,26 @@ export function ReviewView({
     setUpgradable(null);
     dispatch({ type: "RESET_ANALYSIS", gen: st.gen });
     const engine = getEngine(engineKind, threads);
-    void runAnalysis(st.gen, engine, parsed);
-  }, [game, engineKind, threads, runAnalysis]);
+    // same as the first-run path: make sure the assets are cached (and show
+    // progress) before the worker starts. Cancel wins over a late download.
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    void (async () => {
+      try {
+        await prepareEngine(engineKind, threads);
+      } catch (e) {
+        if (ctrl.signal.aborted || stateRef.current.gen !== st.gen) return;
+        dispatch({
+          type: "ERROR",
+          gen: st.gen,
+          message: e instanceof Error ? e.message : t("reviewFailed"),
+        });
+        return;
+      }
+      if (ctrl.signal.aborted || stateRef.current.gen !== st.gen) return;
+      void runAnalysis(st.gen, engine, parsed);
+    })();
+  }, [game, engineKind, threads, runAnalysis, t]);
 
   // ---- navigation ---------------------------------------------------------
   const nav = useCallback(
@@ -668,8 +710,14 @@ export function ReviewView({
               />
               {analyzing && (state.progress?.done ?? 0) === 0 && !upgradable && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded bg-neutral-950/70 backdrop-blur-[2px]">
-                  <Spinner className="h-8 w-8 text-accent" />
-                  <div className="text-sm text-ink-soft">{t("startingEngine")}</div>
+                  {engineLoad.status === "downloading" ? (
+                    <EngineProgress state={engineLoad} className="w-full max-w-xs" />
+                  ) : (
+                    <>
+                      <Spinner className="h-8 w-8 text-accent" />
+                      <div className="text-sm text-ink-soft">{t("startingEngine")}</div>
+                    </>
+                  )}
                   <button
                     onClick={cancelAnalysis}
                     className="text-xs text-ink-faint underline-offset-2 hover:underline"

@@ -12,7 +12,7 @@ import { SettingsView } from "./components/SettingsView";
 import { StatsView } from "./components/StatsView";
 import { PuzzleView } from "./components/PuzzleView";
 import { OpeningsView } from "./components/OpeningsView";
-import { getEngine } from "./engine/engine";
+import { getEngine, prepareEngine } from "./engine/engine";
 import { LANGS, I18nProvider, useI18n, type Lang, type TFn } from "./i18n";
 import { clearLegacyUsername, legacyUsername, loadSettings, saveSettings, type Settings } from "./settings";
 
@@ -124,11 +124,14 @@ function AppInner({
       });
   }, [list?.username]);
 
-  // warm the selected engine early (WASM fetch + worker boot)
+  // warm the selected engine early: cache its assets (with progress) and boot
+  // the worker, so the first review does not wait for a 7-108 MB download
   useEffect(() => {
-    void getEngine(settings.engine, settings.threads).ensureReady().catch(() => {
-      /* the review screen surfaces engine errors */
-    });
+    void prepareEngine(settings.engine, settings.threads)
+      .then(() => getEngine(settings.engine, settings.threads).ensureReady())
+      .catch(() => {
+        /* the review screen surfaces engine errors */
+      });
   }, [settings.engine, settings.threads]);
 
   const openGame = useCallback((game: Game, ply?: number) => {

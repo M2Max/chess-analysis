@@ -1,4 +1,5 @@
 import { ENGINE_CONFIG, type EngineKind } from "./config";
+import { prepareEngineAssets, waitForServiceWorkerController } from "./preload";
 import { Engine } from "./stockfish";
 
 /**
@@ -31,13 +32,18 @@ export function resolveEngine(
   return { kind, threads: variant === "multi" ? requested : 1, variant };
 }
 
-export function getEngine(kind: EngineKind, threadsSetting: number): Engine {
-  const sel = resolveEngine(kind, threadsSetting, {
+/** `resolveEngine` against this browser's real capabilities. */
+function resolveHere(kind: EngineKind, threadsSetting: number): ResolvedEngine {
+  return resolveEngine(kind, threadsSetting, {
     hardwareConcurrency:
       typeof navigator !== "undefined" ? navigator.hardwareConcurrency : undefined,
     crossOriginIsolated:
       typeof crossOriginIsolated !== "undefined" ? crossOriginIsolated : false,
   });
+}
+
+export function getEngine(kind: EngineKind, threadsSetting: number): Engine {
+  const sel = resolveHere(kind, threadsSetting);
   const key = `${sel.kind}:${sel.variant}:${sel.threads}`;
   if (instances.has(key)) return instances.get(key)!;
   for (const [k, engine] of instances) {
@@ -53,4 +59,24 @@ export function getEngine(kind: EngineKind, threadsSetting: number): Engine {
   });
   instances.set(key, engine);
   return engine;
+}
+
+/**
+ * Cache the assets of the engine these settings resolve to, then wait (briefly)
+ * for the service worker to take control so the worker's own requests are
+ * served from the cache.
+ *
+ * Call this BEFORE `getEngine(...).ensureReady()`: the download is the slow
+ * part (7 MB lite, ~108 MB full) and it now publishes progress instead of
+ * looking like a hang. Resolves with the same `ResolvedEngine` `getEngine`
+ * would use.
+ */
+export async function prepareEngine(
+  kind: EngineKind,
+  threadsSetting: number,
+): Promise<ResolvedEngine> {
+  const sel = resolveHere(kind, threadsSetting);
+  await prepareEngineAssets(sel.kind, sel.variant);
+  await waitForServiceWorkerController(1500);
+  return sel;
 }
