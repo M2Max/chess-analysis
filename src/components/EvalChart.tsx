@@ -76,7 +76,7 @@ export function EvalChart({ nodes, cursor, onSelect }: Props) {
   return (
     <div
       ref={ref}
-      className="relative mt-3 h-28 w-full cursor-pointer select-none overflow-hidden rounded-md bg-card ring-1 ring-line"
+      className="relative mt-3 h-28 w-full cursor-pointer select-none overflow-hidden rounded-card border border-line bg-surface"
       onClick={handleClick}
       title={t("evalChartTitle")}
       role="img"
@@ -87,10 +87,10 @@ export function EvalChart({ nodes, cursor, onSelect }: Props) {
         viewBox={`0 0 ${n} 100`}
         preserveAspectRatio="none"
       >
-        {whiteArea && <path d={whiteArea} fill="#f5f5f5" stroke="none" />}
-        {blackArea && <path d={blackArea} fill="#0a0a0a" stroke="none" />}
+        {whiteArea && <path d={whiteArea} fill="var(--chart-light)" stroke="none" />}
+        {blackArea && <path d={blackArea} fill="var(--chart-dark)" stroke="none" />}
         <line x1={0} y1={50} x2={n} y2={50}
-          stroke="#737373"
+          stroke="var(--line-strong)"
           strokeWidth={1}
           strokeDasharray="3 3"
           vectorEffect="non-scaling-stroke"
@@ -99,7 +99,7 @@ export function EvalChart({ nodes, cursor, onSelect }: Props) {
           <polyline
             points={line}
             fill="none"
-            stroke="#a3a3a3"
+            stroke="var(--accent)"
             strokeWidth={1}
             vectorEffect="non-scaling-stroke"
           />
@@ -110,7 +110,7 @@ export function EvalChart({ nodes, cursor, onSelect }: Props) {
           y1={0}
           x2={markerX}
           y2={100}
-          stroke="#3f8cfb"
+          stroke="var(--accent)"
           strokeWidth={1.5}
           vectorEffect="non-scaling-stroke"
         />

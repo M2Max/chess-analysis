@@ -9,13 +9,13 @@ import type { MotifRow } from "../stats/statsData";
 import type { Motif } from "../stats/motifs";
 
 const MOTIF_COLORS: Record<Motif, string> = {
-  mateMissed: "#a855f7", // purple
-  timePressure: "#f97316", // orange
-  missedCapture: "#ef4444", // red
-  hang: "#fbbf24", // amber
-  fork: "#38bdf8", // sky
-  pin: "#34d399", // emerald
-  positional: "#8b8b8b", // grey
+  mateMissed: "#7a6a8a", // plum
+  timePressure: "#b5765f", // clay
+  missedCapture: "#a45f4a", // rust
+  hang: "#b08a3e", // ochre
+  fork: "#5b8494", // fjord
+  pin: "#6f8b6e", // moss
+  positional: "#8a9490", // stone
 };
 
 const MOTIF_ICONS: Record<Motif, string> = {

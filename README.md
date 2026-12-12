@@ -16,19 +16,23 @@ every move, accuracy, and branching - drag any legal move off the mainline and
 it's evaluated immediately, with "Back to game" to return. Missed wins and
 mates are distilled into **tactics puzzles** validated by the engine (up to 3
 correct moves in a row), and an **openings study** trains your repertoire by
-making you play the lines. No server computation, no API keys.
+making you play the lines. A calm, light-first **Fjord** interface keeps the
+board in focus; the **Polar night** dark theme is one click away. No server
+computation, no API keys.
 
-| Players | Games |
+| Today | Games |
 |---|---|
-| <img src="images/players-dark.png" width="480"> | <img src="images/list-dark.png" width="480"> |
-| **Review** | **Stats** |
-| <img src="images/review-dark.png" width="480"> | <img src="images/stats-dark.png" width="480"> |
-| **Puzzles** | **Openings · study** |
-| <img src="images/puzzles-dark.png" width="480"> | <img src="images/openings-dark.png" width="480"> |
-| **Openings · drill** | **Light mode** |
-| <img src="images/openings-drill-dark.png" width="480"> | <img src="images/review-light.png" width="480"> |
-| **Review · mobile** | **Puzzle · mobile** |
-| <img src="images/mobile-review-dark.png" width="240"> | <img src="images/mobile-puzzles-dark.png" width="240"> |
+| <img src="images/home-light.png" width="480"> | <img src="images/games-light.png" width="480"> |
+| **Review** | **Progress** |
+| <img src="images/review-light.png" width="480"> | <img src="images/progress-light.png" width="480"> |
+| **Study** | **Openings** |
+| <img src="images/study-light.png" width="480"> | <img src="images/openings-light.png" width="480"> |
+| **Puzzles** | **Settings** |
+| <img src="images/puzzles-light.png" width="480"> | <img src="images/settings-light.png" width="480"> |
+| **Polar night** | |
+| <img src="images/dark-review.png" width="480"> | |
+| **Mobile · Today** | **Mobile · Review** |
+| <img src="images/mobile-home-light.png" width="240"> | <img src="images/mobile-review-light.png" width="240"> |
 
 ## Features
 
@@ -75,8 +79,25 @@ making you play the lines. No server computation, no API keys.
   and a Next button when you nail the variation
 - 🗄️ Server-side SQLite (bun:sqlite): games and analyses shared across all
   your devices; re-opening an analysed game is instant
-- 🌗 Dark + light themes · 🌐 Italiano (default) / English · 📱 mobile layout
-  with a swipeable move strip
+- 🧭 Five calm destinations - Today, Games, Study, Progress, Settings - plus a
+  distraction-free Review mode
+- 🌗 Light-first **Fjord** interface with a **Polar night** dark theme and a
+  system option; self-hosted Instrument Sans, Newsreader and IBM Plex Mono
+- 🌐 Italiano (default) / English · 📱 mobile layout with a swipeable move strip
+
+
+## Design
+
+**Fjord** is the visual direction: warm paper surfaces, deep ink, and a single
+fjord blue, with moss and clay reserved for positive and negative states. The
+paper-like light theme is the default; **Polar night** is the dark companion,
+and **System** follows the OS. Newsreader sets page titles, Instrument Sans
+carries the interface, and IBM Plex Mono is used for clocks and engine lines -
+all three fonts are self-hosted in `public/fonts/`.
+
+Every colour is a semantic token in `src/index.css`, so both themes and the
+board palette stay in sync. The Staunty pieces keep their original geometry;
+only their fills and strokes are themed.
 
 ## Quick start
 
@@ -84,7 +105,7 @@ making you play the lines. No server computation, no API keys.
 bun install          # postinstall fetches the Stockfish builds + opening index
 bun run dev          # frontend  -> http://localhost:5173
 bun server/index.ts  # data API + SQLite -> http://localhost:3000
-bun test             # 300 tests
+bun test             # 328 tests
 ```
 
 `?demo` loads the Opera Game (Morphy 1858) fully offline.

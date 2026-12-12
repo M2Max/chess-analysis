@@ -480,25 +480,25 @@ describe("category colors", () => {
   });
 
   test("categoryBgClass (opaque light badge circles)", () => {
-    expect(categoryBgClass("brilliant")).toBe("bg-blue-200");
-    expect(categoryBgClass("best")).toBe("bg-emerald-200");
-    expect(categoryBgClass("excellent")).toBe("bg-emerald-200");
-    expect(categoryBgClass("good")).toBe("bg-emerald-200");
-    expect(categoryBgClass("great")).toBe("bg-sky-200");
-    expect(categoryBgClass("inaccuracy")).toBe("bg-yellow-200");
-    expect(categoryBgClass("mistake")).toBe("bg-orange-200");
-    expect(categoryBgClass("blunder")).toBe("bg-red-200");
-    expect(categoryBgClass("missedwin")).toBe("bg-red-200");
-    expect(categoryBgClass("opening")).toBe("bg-amber-200"); // light tan
+    expect(categoryBgClass("brilliant")).toBe("cat-bg-brilliant");
+    expect(categoryBgClass("best")).toBe("cat-bg-best");
+    expect(categoryBgClass("excellent")).toBe("cat-bg-best");
+    expect(categoryBgClass("good")).toBe("cat-bg-best");
+    expect(categoryBgClass("great")).toBe("cat-bg-great");
+    expect(categoryBgClass("inaccuracy")).toBe("cat-bg-inaccuracy");
+    expect(categoryBgClass("mistake")).toBe("cat-bg-mistake");
+    expect(categoryBgClass("blunder")).toBe("cat-bg-blunder");
+    expect(categoryBgClass("missedwin")).toBe("cat-bg-blunder");
+    expect(categoryBgClass("opening")).toBe("cat-bg-opening");
     expect(categoryBgClass(null)).toBe("");
   });
 
   test("categoryDarkClass (badge symbol on the light circle)", () => {
-    expect(categoryDarkClass("brilliant")).toBe("text-blue-800");
-    expect(categoryDarkClass("best")).toBe("text-emerald-800");
-    expect(categoryDarkClass("good")).toBe("text-emerald-800");
-    expect(categoryDarkClass("missedwin")).toBe("text-red-800");
-    expect(categoryDarkClass("opening")).toBe("text-amber-900"); // dark brown
+    expect(categoryDarkClass("brilliant")).toBe("cat-on-brilliant");
+    expect(categoryDarkClass("best")).toBe("cat-on-best");
+    expect(categoryDarkClass("good")).toBe("cat-on-best");
+    expect(categoryDarkClass("missedwin")).toBe("cat-on-blunder");
+    expect(categoryDarkClass("opening")).toBe("cat-on-opening");
     expect(categoryDarkClass(null)).toBe("text-white");
   });
 });

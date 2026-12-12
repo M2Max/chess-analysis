@@ -21,8 +21,10 @@ import { stepsFromLine, type StudyOpening } from "../openings/studyData";
 import { boardDarkSquareStyle, boardLightSquareStyle } from "./boardTheme";
 import { useClickMove } from "./clickMove";
 import { FlipIcon } from "./NavIcons";
+import { ArrowRightIcon } from "./icons";
 import { STAUNTY_PIECES } from "./pieces";
 import { Spinner } from "./Spinner";
+import { Button, PageHeader } from "./ui";
 
 interface Props {
   username: string;
@@ -103,7 +105,7 @@ function SquareRing({
   if (!pos) return null;
   return (
     <div
-      className="pointer-events-none absolute z-10 rounded-sm bg-amber-400/30 ring-4 ring-amber-400/90 transition-all duration-200"
+      className="pointer-events-none absolute z-10 rounded-sm bg-warn ring-4 ring-warn-border transition-all duration-200"
       style={{ left: pos.left, top: pos.top, width: pos.size, height: pos.size }}
     />
   );
@@ -153,7 +155,7 @@ function OpeningCard({
       <div className="mt-1 flex items-center gap-2">
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-btn">
           <span
-            className={`block h-full rounded-full transition-all ${done === total ? "bg-emerald-500" : "bg-accent"}`}
+            className={`block h-full rounded-full transition-all ${done === total ? "bg-accent" : "bg-accent"}`}
             style={{ width: `${pct}%` }}
           />
         </span>
@@ -206,7 +208,7 @@ function OpeningsList({
         onChange={(e) => setQ(e.target.value)}
         placeholder={t("openingsSearchPlaceholder")}
         aria-label={t("openingsSearchPlaceholder")}
-        className="mb-4 w-full max-w-md rounded-lg bg-card px-3 py-2 text-sm text-ink ring-1 ring-line outline-none placeholder:text-ink-faint focus:ring-accent"
+        className="mb-4 w-full max-w-md rounded-field border border-line-strong bg-surface px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-accent"
       />
       {ongoing.length > 0 && (
         <div className="mb-6">
@@ -222,7 +224,7 @@ function OpeningsList({
         </div>
       )}
       {filtered.length === 0 && (
-        <div className="rounded-lg bg-card p-8 text-center text-sm text-ink-mute ring-1 ring-line">
+        <div className="rounded-card border border-line bg-surface p-8 text-center text-sm text-ink-mute">
           {t("openingsNotFound")}
         </div>
       )}
@@ -404,9 +406,9 @@ function OpeningDrill({
   }, [idx, items.length]);
 
   const btn =
-    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition disabled:opacity-40";
+    "inline-flex items-center gap-1.5 rounded-field px-3 py-1.5 text-sm font-medium transition disabled:opacity-40";
   const primaryBtn = `${btn} bg-accent-strong text-on-accent hover:bg-accent-strong-hover`;
-  const ghostBtn = `${btn} bg-btn text-ink-soft hover:bg-btn-hover`;
+  const ghostBtn = `${btn} border border-line bg-surface text-ink-soft hover:bg-btn`;
 
   const label = item.name === "__main__" ? t("openingsMainLine") : item.name;
   const isLast = idx >= items.length - 1;
@@ -423,11 +425,11 @@ function OpeningDrill({
               key={i}
               onClick={() => setIdx(i)}
               title={it.name === "__main__" ? t("openingsMainLine") : it.name}
-              className={`rounded-md px-2 py-1 text-xs font-medium transition ${
+              className={`rounded-field px-2 py-1 text-xs font-medium transition ${
                 i === idx
                   ? "bg-accent-strong text-on-accent"
                   : d
-                    ? "bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/40 dark:text-emerald-300"
+                    ? "bg-accent-soft text-accent-soft-text ring-1 ring-accent/40"
                     : "bg-btn text-ink-mute hover:bg-btn-hover"
               }`}
             >
@@ -457,6 +459,7 @@ function OpeningDrill({
         <Chessboard
           options={{
             position: fen,
+            showNotation: false,
             boardOrientation: orientation,
             animationDurationInMs: 320,
             pieces: STAUNTY_PIECES,
@@ -493,12 +496,12 @@ function OpeningDrill({
           </button>
         )}
         {hint === "count" && (
-          <span className={`${btn} bg-amber-500/15 text-cat-opening ring-1 ring-amber-500/40`} aria-label={t("puzzleHint")}>
+          <span className={`${btn} bg-warn text-cat-opening ring-1 ring-warn-border`} aria-label={t("puzzleHint")}>
             <BulbIcon /> {hintSecs}
           </span>
         )}
         {revealed && !complete && line.steps[ply] && (
-          <span className={`${btn} bg-amber-500/20 text-cat-opening ring-1 ring-amber-500/50`}>
+          <span className={`${btn} bg-warn text-cat-opening ring-1 ring-warn-border`}>
             <BulbIcon /> {line.steps[ply].san.replace(/[+#]$/, "")}
           </span>
         )}
@@ -515,14 +518,14 @@ function OpeningDrill({
         </button>
 
         {complete && (
-          <div className="mt-3 w-full rounded-lg bg-emerald-500/10 p-4 ring-1 ring-emerald-500/40">
-            <div className="text-sm font-semibold text-emerald-600 dark:text-emerald-300">
+          <div className="mt-3 w-full rounded-card border border-accent/30 bg-accent-soft p-4">
+            <div className="text-sm font-semibold text-accent-soft-text">
               ✓ {t("openingsCompletedVariation")}
             </div>
             <div className="mt-2 flex items-center gap-2">
               {!isLast ? (
                 <button onClick={next} className={primaryBtn}>
-                  {t("openingsNextVar")} →
+                  {t("openingsNextVar")} <ArrowRightIcon size={15} />
                 </button>
               ) : (
                 <div className="text-sm text-ink-soft">{t("openingsAllDone")}</div>
@@ -590,27 +593,24 @@ export function OpeningsView({ username, selectedKey, onSelect, onExit }: Props)
     });
   }, [selectedKey]);
 
-  const btn =
-    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition disabled:opacity-40";
-  const ghostBtn = `${btn} bg-btn text-ink-soft hover:bg-btn-hover`;
-
   const selected = selectedKey ? (openings ?? []).find((o) => o.key === selectedKey) : undefined;
 
   return (
-    <div>
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <button onClick={selectedKey ? () => onSelect(null) : onExit} className={ghostBtn}>
-          {t("backArrow")}
-        </button>
-        <h1 className="text-lg font-bold text-ink">{t("titleOpenings")}</h1>
-      </div>
-      {!selected && (
-        <p className="mb-4 -mt-2 text-sm text-ink-mute">{t("openingsSubtitle")}</p>
-      )}
+    <div className="mx-auto w-full max-w-6xl">
+      <PageHeader
+        eyebrow={t("openingsEyebrow")}
+        title={t("titleOpenings")}
+        subtitle={t("openingsSubtitle")}
+        actions={
+          <Button variant="secondary" onClick={selectedKey ? () => onSelect(null) : onExit}>
+            {selectedKey ? t("backArrow") : t("navStudy")}
+          </Button>
+        }
+      />
 
       {!username ? (
         <div className="mx-auto mt-16 max-w-lg text-center">
-          <div className="rounded-lg bg-card p-8 ring-1 ring-line">
+          <div className="rounded-card border border-line bg-surface p-8">
             <p className="mb-4 text-sm text-ink-mute">{t("statsNeedUsername")}</p>
             <button
               onClick={onExit}
@@ -621,7 +621,7 @@ export function OpeningsView({ username, selectedKey, onSelect, onExit }: Props)
           </div>
         </div>
       ) : error ? (
-        <div className="rounded-lg bg-red-500/10 p-3 text-sm text-red-500 ring-1 ring-red-500/30">{error}</div>
+        <div className="rounded-card border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</div>
       ) : !openings ? (
         <div className="flex justify-center py-16">
           <Spinner />

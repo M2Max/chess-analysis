@@ -7,6 +7,25 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>chess-analysis</title>
+    <meta name="theme-color" content="#f6f4ef" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <script>
+      try {
+        const raw = localStorage.getItem("chess-analysis.settings.v2");
+        const s = raw ? JSON.parse(raw) : {};
+        const theme =
+          s.theme === "dark"
+            ? "dark"
+            : s.theme === "system"
+              ? window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+              : "light";
+        document.documentElement.dataset.theme = theme;
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.setAttribute("content", theme === "dark" ? "#151a1b" : "#f6f4ef");
+      } catch {}
+    </script>
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />

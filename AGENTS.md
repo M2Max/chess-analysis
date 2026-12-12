@@ -11,8 +11,8 @@ analyses their last-30-days games **entirely in the browser** (move
 categories, accuracy, eval, top-3 lines, branching), plus a resumable stats
 run. The server is deliberately thin: SQLite + game retrieval + static
 serving - it never computes. `settings.username` is gone - the tracked
-players live in the DB (`players` table), the Players grid is the home
-screen and `retrieve(username)` is the entry point.
+players live in the DB (`players` table); the Today screen is home, Games is
+the archive, and `retrieve(username)` is the entry point.
 
 Stack: **Bun** (runtime, tests, scripts) · Vite + React 19 + TS (strict) +
 Tailwind 4 · react-chessboard + chess.js · Stockfish WASM (nmrugg npm pkg,
@@ -34,7 +34,7 @@ build-time) · bun:sqlite (WAL) · GitHub Actions → GHCR (amd64+arm64).
 ```sh
 bun run dev          # vite (LAN host) :5173   - dev server, hot reload
 bun server/index.ts  # data API :3000          - required alongside vite in dev
-bun test             # 300 tests, no browser/WASM needed
+bun test             # 328 tests, no browser/WASM needed
 npx tsc -b           # typecheck (part of `bun run build`)
 ```
 
@@ -51,8 +51,8 @@ test fixture.
   `tabIdKey()` - a missing key throws inside `translate()` and blanks the
   whole page (learned the hard way: `tcLong`). `document.documentElement.lang`
   stays in sync (App.tsx).
-- **Theming**: CSS variable tokens in `src/index.css`; `:root` = dark
-  (default), `[data-theme="light"]` overrides; Tailwind maps them
+- **Theming**: CSS variable tokens in `src/index.css`; `:root` = Fjord light
+  (default), `[data-theme="dark"]` = Polar night; Tailwind maps them
   (`bg-card`, `text-ink`, `border-warn-border`...). Components use ONLY
   semantic utilities, never raw palette colors for themeable surfaces
   (`text-amber-200` was unreadable in light mode - use tokens).
@@ -169,8 +169,9 @@ test fixture.
 - macOS lacks `timeout`; `gh api` file sha is `.sha` (top level).
 - Tests stub `localStorage` and `global fetch` (see `tests/` patterns);
   engine tests use a fake UCI worker, never real WASM.
-- Screenshots for README: `playwright-core` against `?demo` (no personal
-  data in published images); `scripts/shots.mjs` regenerates all four.
+- Screenshots for README: `playwright-core`; `scripts/shots.mjs` regenerates
+  the set (light desktop, dark review, mobile), with `BASE`, `CHROME_PATH`
+  and `PLAYER` overridable by env.
 - `DELETE /api/db/players/{u}` is destructive by design: cascades to games
   no other tracked player references (+ their analyses). Games are SHARED
   rows - test with two players and a common game before touching.

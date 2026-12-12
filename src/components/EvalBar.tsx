@@ -31,19 +31,19 @@ export function EvalBar({ score, sideToMove, flipped = false }: Props) {
 
   return (
     <div
-      className="relative w-5 shrink-0 self-stretch overflow-hidden rounded-sm bg-neutral-950 ring-1 ring-neutral-600"
+      className="relative w-5 shrink-0 self-stretch overflow-hidden rounded-full border border-line bg-ink"
       aria-hidden
     >
       {/* White's share */}
       <div
-        className="absolute inset-x-0 bg-neutral-100 transition-[height] duration-300 ease-out"
+        className="absolute inset-x-0 bg-surface transition-[height] duration-300 ease-out"
         style={{ height: `${pct}%`, ...whiteAlign }}
       />
-      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-neutral-500/60" />
+      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-line-strong/70" />
       {/* evaluation number, inside the dominant colour, contrasting text */}
       <div
         className={`pointer-events-none absolute inset-x-0 text-center text-[9px] font-bold leading-none tabular-nums ${
-          whiteLeads ? "text-neutral-900" : "text-neutral-100"
+          whiteLeads ? "text-ink" : "text-surface"
         }`}
         style={labelStyle}
       >

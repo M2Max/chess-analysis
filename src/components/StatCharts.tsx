@@ -11,10 +11,10 @@ import { useTip } from "./chartTip";
 import type { EloPoint, GapBucket, TrendPoint } from "../stats/statsData";
 
 const ELO_COLORS: Record<string, string> = {
-  bullet: "#f87171", // red-400
-  blitz: "#fbbf24", // amber-400
-  rapid: "#38bdf8", // sky-400
-  long: "#34d399", // emerald-400
+  bullet: "#b5765f",
+  blitz: "#b08a3e",
+  rapid: "#5b8494",
+  long: "#6f8b6e",
 };
 
 function fmtDate(t: number, locale: string): string {
@@ -169,9 +169,9 @@ export function HourBars({ data }: { data: { hour: number; wins: number; draws: 
               }
               onMouseLeave={hide}
             >
-              {d.losses > 0 && <div className="bg-red-500/80" style={{ height: `${(d.losses / max) * 96}px` }} />}
-              {d.draws > 0 && <div className="bg-neutral-500/80" style={{ height: `${(d.draws / max) * 96}px` }} />}
-              {d.wins > 0 && <div className="bg-emerald-500/90" style={{ height: `${(d.wins / max) * 96}px` }} />}
+              {d.losses > 0 && <div className="bg-danger" style={{ height: `${(d.losses / max) * 96}px` }} />}
+              {d.draws > 0 && <div className="bg-line-strong" style={{ height: `${(d.draws / max) * 96}px` }} />}
+              {d.wins > 0 && <div className="bg-accent" style={{ height: `${(d.wins / max) * 96}px` }} />}
               {total === 0 && <div className="h-px bg-line-strong" />}
             </div>
           );
@@ -271,16 +271,16 @@ export function WpSpark({
       onMouseLeave={hide}
       onClick={(e) => onClick?.(plyFromEvent(e.clientX) + startPly)}
     >
-      <path d={area} fill="rgba(52,211,153,0.18)" />
-      <polyline points={line} fill="none" stroke="#34d399" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-      <line x1={0} y1={y(50)} x2={W} y2={y(50)} stroke="#737373" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+      <path d={area} fill="rgba(111,139,110,0.16)" />
+      <polyline points={line} fill="none" stroke="#6f8b6e" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      <line x1={0} y1={y(50)} x2={W} y2={y(50)} stroke="var(--line-strong)" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
       {dropPly != null && dropPly >= 0 && dropPly < wp.length && (
         <line
           x1={x(dropPly)}
           y1={0}
           x2={x(dropPly)}
           y2={H}
-          stroke="#ef4444"
+          stroke="#a45f4a"
           strokeWidth={1.5}
           vectorEffect="non-scaling-stroke"
         />
@@ -343,7 +343,7 @@ export function GapChart({ buckets }: { buckets: GapBucket[] }) {
       {/* expected line */}
       <polyline
         fill="none"
-        stroke="#a3a3a3"
+        stroke="var(--ink-faint)"
         strokeWidth={1.5}
         strokeDasharray="4 3"
         points={buckets.map((b, i) => `${x(i)},${y(b.expected)}`).join(" ")}
@@ -414,11 +414,11 @@ export function TrendChart({ points, window: win }: { points: TrendPoint[]; wind
         />
       ))}
       {points.map((p, i) => (
-        <circle key={`d${i}`} cx={x(i)} cy={y(p.acc)} r={1.6} fill="#38bdf8" opacity={0.7} pointerEvents="none" />
+        <circle key={`d${i}`} cx={x(i)} cy={y(p.acc)} r={1.6} fill="#5f8191" opacity={0.7} pointerEvents="none" />
       ))}
       <polyline
         fill="none"
-        stroke="#f59e0b"
+        stroke="#b08a3e"
         strokeWidth={2}
         points={points.map((p, i) => `${x(i)},${y(p.roll)}`).join(" ")}
       />

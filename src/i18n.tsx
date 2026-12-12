@@ -9,7 +9,7 @@
 import { createContext, useContext } from "react";
 
 export type Lang = "it" | "en";
-export type Theme = "dark" | "light";
+export type Theme = "light" | "dark" | "system";
 
 export const LANGS: Record<Lang, { name: string; short: string; locale: string }> = {
   it: { name: "Italiano", short: "IT", locale: "it-IT" },
@@ -22,6 +22,138 @@ const STRINGS = {
     it: "Analisi delle partite con Stockfish, interamente nel tuo browser",
     en: "Stockfish-powered game review, fully in your browser",
   },
+
+  // ── Fjord shell / navigation ────────────────────────────────────────────
+  navToday: { it: "Oggi", en: "Today" },
+  navGames: { it: "Partite", en: "Games" },
+  navStudy: { it: "Studio", en: "Study" },
+  navProgress: { it: "Progressi", en: "Progress" },
+  navSettings: { it: "Impostazioni", en: "Settings" },
+  switchPlayer: { it: "Cambia giocatore", en: "Switch player" },
+  choosePlayer: { it: "Scegli giocatore", en: "Choose player" },
+  noPlayerYet: { it: "Nessun giocatore", en: "No player yet" },
+  searchJump: { it: "Cerca o vai a…", en: "Search or jump to…" },
+  commandTitle: { it: "Vai a", en: "Go to" },
+  commandPlayers: { it: "Giocatori", en: "Players" },
+  commandNoResults: { it: "Nessun risultato", en: "No results" },
+  commandHint: { it: "Scrivi per filtrare, Invio per aprire", en: "Type to filter, Enter to open" },
+  close: { it: "Chiudi", en: "Close" },
+  primaryNav: { it: "Navigazione principale", en: "Primary navigation" },
+  branchLabel: { it: "ramo", en: "branch" },
+  whiteColor: { it: "bianco", en: "white" },
+  blackColor: { it: "nero", en: "black" },
+  themeLight: { it: "Chiaro", en: "Light" },
+  themeDark: { it: "Scuro", en: "Dark" },
+  themeSystem: { it: "Sistema", en: "System" },
+  engineReady: { it: "Motore pronto", en: "Engine ready" },
+  engineCaching: { it: "Scarico il motore", en: "Downloading engine" },
+  engineIdle: { it: "Motore non scaricato", en: "Engine not downloaded" },
+  engineCachedLabel: { it: "in cache", en: "cached" },
+
+  // ── Today / Players ─────────────────────────────────────────────────────
+  todayEyebrow: { it: "La tua settimana", en: "Your week" },
+  todayTitle: { it: "La tua scacchiera", en: "Your chess life" },
+  todaySubtitle: {
+    it: "Riprendi da dove eri rimasto, controlla i tuoi giocatori o risolvi un puzzle.",
+    en: "Pick up where you left off, check your players, or solve a puzzle.",
+  },
+  continueReview: { it: "Riprendi la revisione", en: "Continue review" },
+  startHere: { it: "Inizia da qui", en: "Start here" },
+  playersSection: { it: "Giocatori", en: "Players" },
+  managePlayers: { it: "Gestisci", en: "Manage" },
+  noPlayersToday: {
+    it: "Aggiungi il tuo primo giocatore di chess.com per iniziare.",
+    en: "Add your first chess.com player to get started.",
+  },
+  viewAllGames: { it: "Tutte le partite", en: "All games" },
+  lastGameShort: { it: "ultima partita", en: "last game" },
+
+  // ── Games ───────────────────────────────────────────────────────────────
+  gamesTitle: { it: "Partite", en: "Games" },
+  gamesEyebrow: { it: "Archivio", en: "Archive" },
+  gamesSubtitle: {
+    it: "Ultimi 30 giorni · {username}",
+    en: "Last 30 days · {username}",
+  },
+  analyzeMissing: { it: "Analizza mancanti", en: "Analyze missing" },
+  notAnalyzed: { it: "Da analizzare", en: "Not analyzed" },
+  cachedShort: { it: "In cache", en: "Cached" },
+  opponent: { it: "Avversario", en: "Opponent" },
+  gamesEmptyTitle: { it: "Nessuna partita ancora", en: "No games yet" },
+
+  // ── Review ──────────────────────────────────────────────────────────────
+  reviewEyebrow: { it: "Revisione", en: "Review" },
+  movesTab: { it: "Mosse", en: "Moves" },
+  linesTab: { it: "Linee", en: "Lines" },
+  infoTab: { it: "Info", en: "Info" },
+  boardTab: { it: "Scacchiera", en: "Board" },
+  analysisTab: { it: "Analisi", en: "Analysis" },
+  deeper: { it: "Analizza più a fondo", en: "Analyze deeper" },
+  depthLabel: { it: "profondità {n}", en: "depth {n}" },
+  cachedCombo: {
+    it: "In cache · {engine} · {mode}",
+    en: "Cached · {engine} · {mode}",
+  },
+
+  // ── Study hub ───────────────────────────────────────────────────────────
+  studyTitle: { it: "Studio", en: "Study" },
+  studyEyebrow: { it: "Impara", en: "Learn" },
+  studySubtitle: {
+    it: "Aperture e puzzle, in un unico posto. Un passo alla volta.",
+    en: "Openings and puzzles, in one place. One step at a time.",
+  },
+  studyOpeningsTitle: { it: "Aperture", en: "Openings" },
+  openingsEyebrow: { it: "Repertorio", en: "Repertoire" },
+  studyOpeningsBody: {
+    it: "Costruisci il tuo repertorio una variante alla volta, con la scacchiera che ti guida.",
+    en: "Build your repertoire one variation at a time, with the board guiding you.",
+  },
+  studyPuzzlesTitle: { it: "Puzzle", en: "Puzzles" },
+  studyPuzzlesBody: {
+    it: "Posizioni nate dalle tue partite, verificate dal motore. Allenati finché sono fresche.",
+    en: "Positions from your own games, engine-verified. Practise while they are fresh.",
+  },
+  studyOpen: { it: "Apri", en: "Open" },
+  studyNeedPlayer: {
+    it: "Scegli un giocatore per aprire lo studio.",
+    en: "Pick a player to open Study.",
+  },
+
+  // ── Progress ────────────────────────────────────────────────────────────
+  progressEyebrow: { it: "Nel tempo", en: "Over time" },
+  progressTitle: { it: "Progressi", en: "Progress" },
+  thisWeek: { it: "Questa settimana", en: "This week" },
+  weeklyGames: { it: "Partite", en: "Games" },
+  weeklyAccuracy: { it: "Precisione", en: "Accuracy" },
+  weeklyBlunders: { it: "Errori gravi", en: "Blunders" },
+  weeklyTrend: { it: "Tendenza", en: "Trend" },
+  progressIntro: {
+    it: "Una lettura calma degli ultimi 30 giorni: cosa è cambiato e dove vale la pena lavorare.",
+    en: "A calm read of the last 30 days: what changed, and where it is worth working.",
+  },
+
+  // ── Settings ────────────────────────────────────────────────────────────
+  appearanceLabel: { it: "Aspetto", en: "Appearance" },
+  themeLabel: { it: "Tema", en: "Theme" },
+  engineCacheLabel: { it: "Cache del motore", en: "Engine cache" },
+  engineCacheReady: {
+    it: "{size} salvati su questo dispositivo",
+    en: "{size} stored on this device",
+  },
+  engineCacheEmpty: {
+    it: "Nessun motore scaricato su questo dispositivo.",
+    en: "No engine downloaded on this device yet.",
+  },
+  engineDownload: { it: "Scarica il motore", en: "Download engine" },
+  engineClear: { it: "Svuota la cache", en: "Clear cache" },
+  dataLabel: { it: "Dati e privacy", en: "Data & privacy" },
+  dataNote: {
+    it: "Partite e analisi vivono nel database del server. Le preferenze restano in questo browser.",
+    en: "Games and analyses live in the server database. Preferences stay in this browser.",
+  },
+  languageLabel: { it: "Lingua", en: "Language" },
+  cacheCleared: { it: "Cache svuotata", en: "Cache cleared" },
+
   errorFeed: {
     it: "Il flusso delle partite è temporaneamente non disponibile (\"Data provider not found\"). È un'interruzione nota e transitoria: riprova tra un minuto oppure prova la partita demo.",
     en: "The game feed is temporarily unavailable (\"Data provider not found\"). This is a known transient outage: retry in a minute, or try the demo game.",
@@ -50,10 +182,11 @@ const STRINGS = {
   titleLang: { it: "Lingua", en: "Language" },
 
   // ── settings ─────────────────────────────────────────────────────────────
-  backToGames: { it: "← Partite", en: "← Games" },
-  backToPlayers: { it: "← Giocatori", en: "← Players" },
+  backToGames: { it: "Partite", en: "Games" },
+  backToPlayers: { it: "Giocatori", en: "Players" },
   backArrow: { it: "← Indietro", en: "← Back" },
   settingsTitle: { it: "Impostazioni", en: "Settings" },
+  settingsEyebrow: { it: "Preferenze", en: "Preferences" },
   settingsSubtitle: {
     it: "Le preferenze sono salvate in questo browser.",
     en: "Preferences are stored in this browser.",
@@ -90,6 +223,10 @@ const STRINGS = {
   threadsMulti: {
     it: "Motore multi-thread attivo: analisi più veloci, qualità uguale o migliore.",
     en: "Multi-threaded engine active: faster reviews, equal or better quality.",
+  },
+  threadsOne: {
+    it: "Motore single-thread: più lento ma con meno calore e consumo.",
+    en: "Single-threaded engine: slower, but with less heat and battery use.",
   },
   threadsSingle: {
     it: "Questo contesto browser non è cross-origin isolato: viene usato il motore single-thread.",
@@ -193,7 +330,7 @@ const STRINGS = {
   },
   gamesCountAll: { it: "{total} partite", en: "{total} games" },
   fetchedAt: { it: "recuperate alle {time}", en: "fetched at {time}" },
-  refresh: { it: "↻ Aggiorna", en: "↻ Refresh" },
+  refresh: { it: "Aggiorna", en: "Refresh" },
   refreshing: { it: "Aggiornamento…", en: "Refreshing…" },
   refreshTitle: {
     it: "Recupera di nuovo (la cache è valida fino a un nuovo nome utente o a un nuovo giorno)",
@@ -266,7 +403,7 @@ const STRINGS = {
 
   // ── review ───────────────────────────────────────────────────────────────
   reviewFailed: { it: "La revisione è fallita", en: "Review failed" },
-  backToGamesFull: { it: "← Torna alle partite", en: "← Back to games" },
+  backToGamesFull: { it: "Torna alle partite", en: "Back to games" },
   noMovesYet: { it: "Nessuna mossa", en: "No moves yet" },
   moveStripAria: {
     it: "Striscia delle mosse, scorri per cambiare posizione",
@@ -287,8 +424,8 @@ const STRINGS = {
   },
   cancel: { it: "annulla", en: "cancel" },
   navFirst: { it: "Prima posizione (Home)", en: "First position (Home)" },
-  navBack: { it: "Indietro (←)", en: "Back (←)" },
-  navForward: { it: "Avanti (→)", en: "Forward (→)" },
+  navBack: { it: "Indietro", en: "Back" },
+  navForward: { it: "Avanti", en: "Forward" },
   navLast: { it: "Ultima posizione (End)", en: "Last position (End)" },
   navMainline: {
     it: "Torna alla partita giocata (linea principale)",
@@ -314,8 +451,8 @@ const STRINGS = {
     en: "Analyzing {done}/{total}",
   },
   dragHint: {
-    it: "Trascina una mossa legale per esplorare un ramo: viene valutata subito. Usa ←/→ per navigare e \"Torna alla partita\" per riavere la linea principale.",
-    en: "Drag any legal move to explore a branch: it is evaluated immediately. Use ←/→ to navigate and \"Back to game\" to return to the played game.",
+    it: "Trascina una mossa legale per esplorare un ramo: viene valutata subito. Usa i tasti freccia per navigare e \"Torna alla partita\" per riavere la linea principale.",
+    en: "Drag any legal move to explore a branch: it is evaluated immediately. Use the arrow keys to navigate and \"Back to game\" to return to the played game.",
   },
   evalChartTitle: {
     it: "Andamento della valutazione: clicca per saltare a una mossa",
@@ -363,8 +500,8 @@ const STRINGS = {
     en: "Estimated time: ≈ {min} min.",
   },
   statsWarning: {
-    it: "⚠️ Non chiudere il browser o questa scheda durante l'esecuzione: l'analisi avviene nel tuo browser. Su uno smartphone tieni lo schermo acceso (disattiva il blocco automatico); sul desktop tieni il PC acceso e non in sospensione. I progressi vengono salvati dopo ogni partita, quindi un arresto costa solo la partita in corso.",
-    en: "⚠️ Don't close the browser or this tab while it runs: the analysis happens in your browser. On a phone keep the screen awake (disable auto-lock); on a desktop keep the PC on and not sleeping. Progress is saved after every game, so a crash only loses the game in progress.",
+    it: "Non chiudere il browser o questa scheda durante l'esecuzione: l'analisi avviene nel tuo browser. Su uno smartphone tieni lo schermo acceso (disattiva il blocco automatico); sul desktop tieni il PC acceso e non in sospensione. I progressi vengono salvati dopo ogni partita, quindi un arresto costa solo la partita in corso.",
+    en: "Don't close the browser or this tab while it runs: the analysis happens in your browser. On a phone keep the screen awake (disable auto-lock); on a desktop keep the PC on and not sleeping. Progress is saved after every game, so a crash only loses the game in progress.",
   },
   startFull: { it: "Avvia l'analisi completa", en: "Start full analysis" },
   updateAnalysis: {

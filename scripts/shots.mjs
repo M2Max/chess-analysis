@@ -1,171 +1,140 @@
-// Fresh README screenshots (regenerate: node scripts/shots.mjs while the dev
-// servers run - :3000 API + :5173 vite). Not part of CI - run manually after
-// visible UI changes. Desktop 1280x800, mobile 390x844 @2x.
+// README screenshots for the Fjord UI. Run manually while the API (:3000) and
+// vite (:5173) are up: `bun scripts/shots.mjs` (or `node`). Needs a tracked
+// player in the local DB; PLAYER selects it (default: Mamox43).
+//
+// Override with env vars: BASE, CHROME_PATH, PLAYER.
+// Desktop 1440x1000, mobile 390x844, light by default plus one Polar night
+// review. The review shots use `?demo`, so the published images never depend
+// on the selected player's games.
+import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 
-const EXE =
-  "/Users/mmamone/.cache/puppeteer/chrome/mac_arm-142.0.7444.175/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
-const BASE = "http://localhost:5173";
+const BASE = process.env.BASE ?? "http://localhost:5173";
+const PLAYER = process.env.PLAYER ?? "Mamox43";
+const EXE = process.env.CHROME_PATH;
+const OUT = "images";
+mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const browser = await chromium.launch({ executablePath: EXE, headless: true });
-
-/** index (in the visible list) of a nice analysed middlegame game */
-async function analysedRowIndex(page) {
-  return page.evaluate(async () => {
-    const res = await fetch("/api/db/players/Mamox43/games?from=0");
-    const j = await res.json();
-    const games = Array.isArray(j) ? j : j.games;
-    const i = games.findIndex((g) => g.analysis);
-    return i;
+const settings = (theme) =>
+  JSON.stringify({
+    engine: "lite",
+    threads: 1,
+    flip: false,
+    showArrow: true,
+    analysis: "fast",
+    lang: "it",
+    theme,
   });
-}
 
-async function openReviewedGame(page, idx, pliesRight = 12) {
-  await page.locator("ul li button").nth(idx).click();
-  // desktop: the scrollable move list; mobile: the swipe strip (lg:hidden)
-  const wide = (await page.viewportSize())?.width ?? 0;
-  await page.waitForSelector(wide >= 1024 ? ".max-h-\\[420px\\]" : '[aria-label*="Striscia"]', {
-    timeout: 120000,
-  });
-  await sleep(1500);
-  await page.keyboard.press("Home");
-  for (let i = 0; i < pliesRight; i++) await page.keyboard.press("ArrowRight");
-  await sleep(900);
-}
+const browser = await chromium.launch({
+  ...(EXE ? { executablePath: EXE } : {}),
+  headless: true,
+  args: ["--no-sandbox"],
+});
 
-// ============================== DESKTOP ==============================
-{
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  page.on("pageerror", (e) => console.log("PAGEERROR:", String(e).slice(0, 200)));
-
-  // 1. players grid (home)
-  await page.goto(BASE, { waitUntil: "networkidle" });
-  await page.waitForSelector("text=Giocatori");
-  await sleep(1200);
-  await page.screenshot({ path: "images/players-dark.png" });
-  console.log("players-dark done");
-
-  // 2. games list
-  await page.locator("div.group", { hasText: "Mamox43" }).first().locator("button").first().click();
-  await page.waitForSelector("ul li button", { timeout: 90000 });
-  await sleep(900);
-  const idx = await analysedRowIndex(page);
-  console.log("first analysed row:", idx);
-  await page.screenshot({ path: "images/list-dark.png" });
-  console.log("list-dark done");
-
-  // 3. review (dark) - cached game, middlegame with eval bar + lines
-  await openReviewedGame(page, idx);
-  await page.screenshot({ path: "images/review-dark.png" });
-  console.log("review-dark done");
-
-  // 4. review (light)
-  await page.click('button[aria-label*="Cambia tema"]');
-  await sleep(700);
-  await page.screenshot({ path: "images/review-light.png" });
-  await page.click('button[aria-label*="Cambia tema"]'); // back to dark
-  await sleep(500);
-
-  // 5. stats
-  await page.click('button[aria-label*="Statistiche"]');
-  await page.waitForSelector("text=Quadro generale", { timeout: 60000 });
-  await sleep(1500);
-  await page.evaluate(() =>
-    [...document.querySelectorAll("h2")]
-      .find((h) => h.textContent?.includes("Quadro generale"))
-      ?.scrollIntoView(),
+/** A page with Fjord light or Polar night pre-seeded in localStorage. */
+async function pageFor(viewport, theme) {
+  const ctx = await browser.newContext({ viewport });
+  await ctx.addInitScript(
+    ([key, value]) => localStorage.setItem(key, value),
+    ["chess-analysis.settings.v2", settings(theme)],
   );
-  await sleep(500);
-  await page.screenshot({ path: "images/stats-dark.png" });
-  console.log("stats-dark done");
-
-  // 6. puzzles: hub, then one puzzle being solved
-  await page.click('button[aria-label="Puzzle"]');
-  await sleep(1500);
-  await page.click("text=Gioca puzzle");
-  await page.waitForSelector("#chessboard-square-a8", { timeout: 30000 });
-  await sleep(1200);
-  await page.screenshot({ path: "images/puzzles-dark.png" });
-  console.log("puzzles-dark done");
-
-  // 6b. openings study: seed some progress so the "In corso" section shows,
-  // capture the list, then a drill mid-line (2nd move of a 3-move variant)
-  await page.evaluate(async () => {
-    const post = (b) =>
-      fetch("/api/db/openings-progress", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ username: "Mamox43", ...b }),
-      });
-    await post({ opening: "French Defense", variantIndex: 0 });
-    await post({ opening: "Alekhine Defense", variantIndex: 0 });
-    await post({ opening: "Alekhine Defense", variantIndex: 1 });
-  });
-  await page.click('button[aria-label="Studio aperture"]');
-  await sleep(900);
-  await page.screenshot({ path: "images/openings-dark.png" });
-  console.log("openings-dark done");
-
-  await page.click("text=Alekhine Defense");
-  await sleep(700);
-  await page.click('button[title="Krejcik Variation"]');
-  await sleep(400);
-  await page.click("#chessboard-square-e2", { force: true });
-  await sleep(250);
-  await page.click("#chessboard-square-e4", { force: true });
-  await sleep(700);
-  await page.screenshot({ path: "images/openings-drill-dark.png" });
-  console.log("openings-drill-dark done");
-
-  // leave the dev DB as we found it
-  await page.evaluate(async () => {
-    const reset = (opening) =>
-      fetch("/api/db/openings-progress/reset", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ username: "Mamox43", opening }),
-      });
-    await reset("French Defense");
-    await reset("Alekhine Defense");
-  });
-  await page.close();
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => console.log("PAGEERROR:", String(e).slice(0, 200)));
+  const cdp = await ctx.newCDPSession(page);
+  const shot = async (name) => {
+    const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(`${OUT}/${name}.png`, Buffer.from(data, "base64"));
+    console.log(`${name}.png`);
+  };
+  return { ctx, page, shot };
 }
 
-// ============================== MOBILE ==============================
+// ------------------------------ desktop ------------------------------
 {
-  const page = await browser.newPage({
-    viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 2,
-    isMobile: true,
-    hasTouch: true,
-  });
-  page.on("pageerror", (e) => console.log("PAGEERROR:", String(e).slice(0, 200)));
+  const { ctx, page, shot } = await pageFor({ width: 1440, height: 1000 }, "light");
 
-  // players grid
   await page.goto(BASE, { waitUntil: "networkidle" });
-  await page.waitForSelector("text=Giocatori");
-  await sleep(1000);
+  await page.waitForSelector("text=Giocatori", { timeout: 60000 });
+  await sleep(700);
+  await shot("home-light");
 
-  // 7. review (compact header, swipe strip, thinking times)
-  await page.locator("div.group", { hasText: "Mamox43" }).first().locator("button").first().click();
-  await page.waitForSelector("ul li button", { timeout: 90000 });
-  const idx = await analysedRowIndex(page);
-  await openReviewedGame(page, idx, 10);
-  await page.screenshot({ path: "images/mobile-review-dark.png" });
-  console.log("mobile-review-dark done");
+  // games: the PLAYER row when present, otherwise the first tracked player
+  const named = page.locator("li button", { hasText: PLAYER }).first();
+  const playerRow = (await named.count()) > 0 ? named : page.locator("li button").first();
+  await playerRow.click();
+  await page.waitForSelector("main li button", { timeout: 60000 });
+  await sleep(900);
+  await shot("games-light");
 
-  // 8. puzzle being solved
-  await page.goBack(); // back to list
-  await sleep(800);
-  await page.click('button[aria-label="Puzzle"]');
-  await sleep(1500);
-  await page.click("text=Gioca puzzle");
-  await page.waitForSelector("#chessboard-square-a8", { timeout: 30000 });
-  await sleep(1000);
-  await page.screenshot({ path: "images/mobile-puzzles-dark.png" });
-  console.log("mobile-puzzles-dark done");
-  await page.close();
+  // review: offline demo game, full analysis in the browser
+  await page.goto(`${BASE}/?demo`, { waitUntil: "networkidle" });
+  await page.waitForSelector("#chessboard-square-a8", { timeout: 60000 });
+  await sleep(10000);
+  await shot("review-light");
+
+  // `?demo` is a full page load: go home and reselect the player
+  await page.goto(BASE, { waitUntil: "networkidle" });
+  await page.waitForSelector("text=Giocatori", { timeout: 60000 });
+  await sleep(400);
+  const namedAgain = page.locator("li button", { hasText: PLAYER }).first();
+  const rowAgain = (await namedAgain.count()) > 0 ? namedAgain : page.locator("li button").first();
+  await rowAgain.click();
+  await sleep(900);
+
+  // progress: resumable 30-day run entry card
+  await page.locator("nav button", { hasText: "Progressi" }).first().click();
+  await sleep(700);
+  await shot("progress-light");
+
+  // study hub, then openings; the second "Apri" opens the puzzle hub
+  await page.locator("nav button", { hasText: "Studio" }).first().click();
+  await sleep(500);
+  await shot("study-light");
+  await page.locator("main button", { hasText: "Apri" }).first().click();
+  await sleep(1200);
+  await shot("openings-light");
+  await page.locator("nav button", { hasText: "Studio" }).first().click();
+  await sleep(400);
+  await page.locator("main button", { hasText: "Apri" }).nth(1).click();
+  await sleep(1200);
+  const playPuzzle = page.locator("main button", { hasText: "Gioca puzzle" }).first();
+  if ((await playPuzzle.count()) > 0 && (await playPuzzle.isEnabled())) {
+    await playPuzzle.click();
+    await sleep(2000);
+  }
+  await shot("puzzles-light");
+
+  await page.locator("nav button", { hasText: "Impostazioni" }).first().click();
+  await sleep(500);
+  await shot("settings-light");
+  await ctx.close();
+}
+
+// --------------------------- polar night ----------------------------
+{
+  const { ctx, page, shot } = await pageFor({ width: 1440, height: 1000 }, "dark");
+  await page.goto(`${BASE}/?demo`, { waitUntil: "networkidle" });
+  await page.waitForSelector("#chessboard-square-a8", { timeout: 60000 });
+  await sleep(10000);
+  await shot("dark-review");
+  await ctx.close();
+}
+
+// ------------------------------ mobile ------------------------------
+{
+  const { ctx, page, shot } = await pageFor({ width: 390, height: 900 }, "light");
+  await page.goto(BASE, { waitUntil: "networkidle" });
+  await page.waitForSelector("text=Giocatori", { timeout: 60000 });
+  await sleep(700);
+  await shot("mobile-home-light");
+
+  await page.goto(`${BASE}/?demo`, { waitUntil: "networkidle" });
+  await page.waitForSelector("#chessboard-square-a8", { timeout: 60000 });
+  await sleep(10000);
+  await shot("mobile-review-light");
+  await ctx.close();
 }
 
 await browser.close();

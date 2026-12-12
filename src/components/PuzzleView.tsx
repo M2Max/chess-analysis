@@ -17,6 +17,8 @@ import { boardDarkSquareStyle, boardLightSquareStyle } from "./boardTheme";
 import { useClickMove } from "./clickMove";
 import { STAUNTY_PIECES } from "./pieces";
 import { Spinner } from "./Spinner";
+import { PageHeader } from "./ui";
+import { ArrowLeftIcon } from "./icons";
 
 interface Props {
   /** active player (empty → CTA to pick one, like the stats view) */
@@ -27,8 +29,6 @@ interface Props {
   threads: number;
   onOpenGame: (game: Game, ply?: number) => void;
   onGoPlayers: () => void;
-  /** leave the puzzle section (back to the game list) */
-  onExit: () => void;
 }
 
 const HINT_SECONDS = 30;
@@ -93,7 +93,7 @@ function SquareRing({
   if (!pos) return null;
   return (
     <div
-      className="pointer-events-none absolute z-10 rounded-sm bg-amber-400/30 ring-4 ring-amber-400/90 transition-all duration-200"
+      className="pointer-events-none absolute z-10 rounded-sm bg-warn ring-4 ring-warn-border transition-all duration-200"
       style={{ left: pos.left, top: pos.top, width: pos.size, height: pos.size }}
     />
   );
@@ -110,7 +110,6 @@ export function PuzzleView({
   threads,
   onOpenGame,
   onGoPlayers,
-  onExit,
 }: Props) {
   const { t } = useI18n();
   const [phase, setPhase] = useState<Phase>("loading");
@@ -288,7 +287,7 @@ export function PuzzleView({
         }, WRONG_MS);
         return true;
       }
-      // correct move: green flash first — held long to register
+      // correct move: green flash first - held long to register
       const isFinal = solvedN + 1 >= expected.length;
       setFen(ch.fen());
       setCorrectFlash(true);
@@ -396,9 +395,9 @@ export function PuzzleView({
   const orientation: "white" | "black" = puzzle?.side === "b" ? "black" : "white";
 
   const btn =
-    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition disabled:opacity-40";
+    "inline-flex items-center gap-1.5 rounded-field px-3 py-1.5 text-sm font-medium transition disabled:opacity-40";
   const primaryBtn = `${btn} bg-accent-strong text-on-accent hover:bg-accent-strong-hover`;
-  const ghostBtn = `${btn} bg-btn text-ink-soft hover:bg-btn-hover`;
+  const ghostBtn = `${btn} border border-line bg-surface text-ink-soft hover:bg-btn`;
 
   const tierLabel = (p: Puzzle) =>
     tierFor(p.ratingEst) === "easy"
@@ -418,7 +417,7 @@ export function PuzzleView({
   if (!username) {
     return (
       <div className="mx-auto mt-16 max-w-lg text-center">
-        <div className="rounded-lg bg-card p-8 ring-1 ring-line">
+        <div className="rounded-card border border-line bg-surface p-8">
           <p className="mb-4 text-sm text-ink-mute">{t("puzzlesNeedUsername")}</p>
           <button onClick={onGoPlayers} className={primaryBtn}>
             {t("goPlayers")}
@@ -438,8 +437,8 @@ export function PuzzleView({
 
   if (phase === "generating") {
     return (
-      <div className="mx-auto max-w-[560px] text-center">
-        <div className="rounded-lg bg-card p-8 ring-1 ring-line">
+      <div className="mx-auto w-full max-w-[560px] text-center">
+        <div className="rounded-card border border-line bg-surface p-8">
           <div className="mb-3 flex items-center justify-center gap-3 text-ink-soft">
             <Spinner className="h-5 w-5" />
             <span className="text-sm">
@@ -458,18 +457,13 @@ export function PuzzleView({
 
   if (phase === "hub") {
     return (
-      <div className="mx-auto max-w-[560px]">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <button
-            onClick={onExit}
-            className="rounded-md px-2 py-1 text-sm text-ink-mute transition hover:bg-btn hover:text-ink-soft"
-          >
-            {t("puzzlesBack")}
-          </button>
-          <h1 className="text-base font-semibold text-ink">{t("titlePuzzles")}</h1>
-          <span className="pt-1">{statsLine}</span>
-        </div>
-        <p className="mb-6 text-sm text-ink-mute">{t("puzzlesIntro")}</p>
+      <div className="mx-auto w-full max-w-2xl">
+        <PageHeader
+          eyebrow={t("navStudy")}
+          title={t("titlePuzzles")}
+          subtitle={t("puzzlesIntro")}
+          actions={statsLine}
+        />
         {error && (
           <p className="mb-4 rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
         )}
@@ -496,7 +490,7 @@ export function PuzzleView({
   if (!puzzle) {
     // queue emptied behind our back: go back to the hub
     return (
-      <div className="mx-auto max-w-[560px] text-center">
+      <div className="mx-auto w-full max-w-[560px] text-center">
         <p className="mb-4 text-sm text-ink-mute">{t("puzzlesQueueEmpty")}</p>
         <button onClick={() => void loadQueue()} className={ghostBtn}>
           {t("puzzlesBack")}
@@ -506,14 +500,14 @@ export function PuzzleView({
   }
 
   return (
-    <div className="mx-auto max-w-[560px]">
+    <div className="mx-auto w-full max-w-[560px]">
       {/* header: back to hub + counter + stats */}
       <div className="mb-2 flex items-center justify-between gap-3">
         <button
           onClick={() => setPhase("hub")}
-          className="rounded-md px-2 py-1 text-sm text-ink-mute transition hover:bg-btn hover:text-ink-soft"
+          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-ink-mute transition hover:bg-btn hover:text-ink-soft"
         >
-          ← {t("titlePuzzles")}
+          <ArrowLeftIcon size={15} /> {t("titlePuzzles")}
         </button>
         <span className="text-xs text-ink-faint">
           {t("puzzleCounter", { n: idx + 1, total: puzzles.length })}
@@ -529,7 +523,7 @@ export function PuzzleView({
           </span>
         )}
         {puzzlePhase !== "solving" && puzzle.punish && (
-          <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-cat-opening ring-1 ring-amber-500/40">
+          <span className="rounded-md bg-warn px-2 py-0.5 text-cat-opening ring-1 ring-warn-border">
             {t("puzzlePunishTag")}
           </span>
         )}
@@ -540,6 +534,7 @@ export function PuzzleView({
         <Chessboard
           options={{
             position: fen,
+            showNotation: false,
             boardOrientation: orientation,
             animationDurationInMs: 320,
             pieces: STAUNTY_PIECES,
@@ -557,7 +552,7 @@ export function PuzzleView({
           />
         )}
         {wrongFen && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center rounded bg-black/50">
+          <div className="absolute inset-0 z-20 flex items-center justify-center rounded-[10px] bg-black/30 backdrop-blur-[1px]">
             <div className="rounded-lg bg-card-solid px-5 py-3 text-center shadow-xl ring-1 ring-line-strong">
               <div className="text-sm font-semibold text-danger">{t("puzzleWrongTitle")}</div>
               <div className="mt-0.5 text-xs text-ink-faint">{t("puzzleTryAgain")}</div>
@@ -566,8 +561,8 @@ export function PuzzleView({
         )}
         {correctFlash && (
           <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded">
-            <div className="rounded-xl bg-emerald-600/95 px-7 py-3.5 shadow-2xl ring-1 ring-emerald-300/60">
-              <div className="text-base font-bold text-white">✓ {t("puzzleCorrect")}</div>
+            <div className="rounded-card bg-accent-strong px-7 py-3.5 shadow-2xl ring-1 ring-accent/50">
+              <div className="text-base font-bold text-on-accent">✓ {t("puzzleCorrect")}</div>
             </div>
           </div>
         )}
@@ -590,14 +585,14 @@ export function PuzzleView({
           </button>
         )}
         {hint === "count" && (
-          <span className={`${btn} bg-amber-500/15 text-cat-opening ring-1 ring-amber-500/40`} aria-label={t("puzzleHint")}>
+          <span className={`${btn} bg-warn text-cat-opening ring-1 ring-warn-border`} aria-label={t("puzzleHint")}>
             <BulbIcon /> {hintSecs}
           </span>
         )}
         {hint === "ready" && (
           <button
             onClick={reveal}
-            className={`${btn} bg-amber-500/20 text-cat-opening ring-1 ring-amber-500/50`}
+            className={`${btn} bg-warn text-cat-opening ring-1 ring-warn-border`}
             disabled={puzzlePhase === "solved"}
           >
             <BulbIcon /> {t("puzzleShowSolution")}
@@ -617,7 +612,7 @@ export function PuzzleView({
 
       {/* after solve / reveal - no generate button here (hub owns it) */}
       {puzzlePhase !== "solving" && (
-        <div className="mt-3 rounded-lg bg-card p-4 ring-1 ring-line">
+        <div className="mt-3 rounded-card border border-line bg-surface p-4">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-ink-faint">{t("puzzleSolutionLabel")}:</span>
             <span className="font-mono font-semibold text-ink">

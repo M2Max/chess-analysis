@@ -35,17 +35,17 @@ export function TopLines({ fen, stm, multi, onPlay }: Props) {
   );
 
   return (
-    <div className="rounded-lg bg-card p-3 ring-1 ring-line">
-      <div className="mb-2 flex items-center gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-ink-mute">{t("bestLines")}</span>
+    <div className="rounded-card border border-line bg-surface p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <span className="eyebrow">{t("bestLines")}</span>
         {!lines.length && <span className="text-[11px] text-ink-faint">{t("bestLinesWaiting")}</span>}
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         {lines.map((l, i) => (
-          <div key={i} className="flex items-baseline gap-2 text-xs">
+          <div key={i} className="flex items-baseline gap-3 text-xs">
             <span
-              className={`w-14 shrink-0 text-right font-mono font-semibold ${
-                i === 0 ? "text-accent-soft-text" : "text-ink-soft"
+              className={`w-14 shrink-0 text-right font-mono font-medium ${
+                i === 0 ? "text-accent" : "text-ink-mute"
               }`}
             >
               {l.eval}
@@ -58,7 +58,7 @@ export function TopLines({ fen, stm, multi, onPlay }: Props) {
                     key={k}
                     onClick={() => onPlay(l.uci, k + 1)}
                     title={t("pvPlayTitle", { san: s })}
-                    className="rounded px-0.5 text-left transition hover:bg-btn-hover hover:text-ink"
+                    className="rounded px-0.5 text-left transition hover:bg-btn hover:text-ink"
                   >
                     {s}
                   </button>

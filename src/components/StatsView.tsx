@@ -47,6 +47,8 @@ import { runStats, statsThreads, type StatsProgress } from "../stats/statsRunner
 import type { Motif } from "../stats/motifs";
 import type { TermKind } from "../stats/pgnMeta";
 import { tabIdKey, useI18n, type StrKey } from "../i18n";
+import { Button, PageHeader, Segmented } from "./ui";
+import { ArrowLeftIcon, ChartIcon, ChevronDownIcon, WarnIcon } from "./icons";
 
 interface Props {
   games: Game[];
@@ -56,8 +58,8 @@ interface Props {
   onOpenGame: (game: Game, ply?: number) => void;
 }
 
-const card = "rounded-lg bg-card p-4 ring-1 ring-line";
-const cardTitle = "mb-3 text-sm font-semibold text-ink-soft";
+const card = "rounded-card border border-line bg-surface p-5";
+const cardTitle = "mb-4 text-sm font-semibold text-ink";
 
 const TERM_KEY: Record<TermKind, StrKey> = {
   checkmate: "termCheckmate",
@@ -185,25 +187,25 @@ export function StatsView({ games, username, onBack, onOpenGame }: Props) {
 
   return (
     <TipProvider>
-      <div className="mx-auto max-w-5xl">
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <button
-            onClick={onBack}
-            className="rounded-md px-2 py-1 text-sm text-ink-mute transition hover:bg-btn hover:text-ink-soft"
-          >
-            {t("backToGames")}
-          </button>
-          <h1 className="text-base font-semibold text-ink">{t("statsTitle")}</h1>
-          <span className="text-xs text-ink-faint">
-            {t("statsSubtitle", { username, total })}
-          </span>
-        </div>
+      <div className="mx-auto w-full max-w-5xl">
+        <PageHeader
+          eyebrow={t("progressEyebrow")}
+          title={t("progressTitle")}
+          subtitle={t("progressIntro")}
+          actions={
+            <Button variant="secondary" onClick={onBack}>
+              <ArrowLeftIcon size={15} /> {t("backToGames")}
+            </Button>
+          }
+        />
 
         {/* ---- intro / run control ---------------------------------------- */}
         {!running && !allDone && (
           <div className={`${card} mb-6 flex flex-col items-center px-6 py-10 text-center`}>
-            <div className="mb-3 text-3xl">📊</div>
-            <h2 className="mb-2 text-lg font-semibold text-ink">{t("statsIntroTitle")}</h2>
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-accent-soft text-accent">
+              <ChartIcon size={22} />
+            </div>
+            <h2 className="mb-2 font-display text-2xl tracking-tight text-ink">{t("statsIntroTitle")}</h2>
             <p className="mb-4 max-w-xl text-sm text-ink-mute">
               {t("statsIntroBody", { total, combo: `lite · fast · ${t("cores", { n: selThreads })}` })}
               {done > 0 && (
@@ -214,31 +216,21 @@ export function StatsView({ games, username, onBack, onOpenGame }: Props) {
               )}
               <span className="text-ink-faint"> {t("statsEstimate", { min: estMinutes })}</span>
             </p>
-            <div className="mb-5 max-w-xl rounded-md border border-warn-border bg-warn px-4 py-3 text-xs text-warn-text">
-              {t("statsWarning")}
+            <div className="mb-5 flex max-w-xl items-start gap-2.5 rounded-md border border-warn-border bg-warn px-4 py-3 text-xs text-warn-text">
+              <WarnIcon size={15} className="mt-0.5 shrink-0" />
+              <span>{t("statsWarning")}</span>
             </div>
             <div className="mb-4 flex flex-col items-center gap-1.5">
-              <div className="flex flex-wrap justify-center gap-1 rounded-md bg-card-solid/50 p-1 ring-1 ring-line">
-                {(
-                  [
-                    ["all", t("coresAll", { n: threads })],
-                    ["half", t("coresHalf", { n: Math.max(1, Math.floor(threads / 2)) })],
-                    ["one", t("coresOne")],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    onClick={() => setCoreSel(id)}
-                    className={`rounded px-3 py-1.5 text-xs font-medium transition ${
-                      coreSel === id
-                        ? "bg-accent-soft text-accent-soft-text"
-                        : "text-ink-mute hover:bg-btn hover:text-ink-soft"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                options={[
+                  { id: "all", label: t("coresAll", { n: threads }) },
+                  { id: "half", label: t("coresHalf", { n: Math.max(1, Math.floor(threads / 2)) }) },
+                  { id: "one", label: t("coresOne") },
+                ]}
+                value={coreSel}
+                onChange={setCoreSel}
+                label={t("analysisLabel")}
+              />
               <span className="max-w-md text-center text-[11px] leading-snug text-ink-faint">
                 {t("coresHint")}
               </span>
@@ -248,7 +240,7 @@ export function StatsView({ games, username, onBack, onOpenGame }: Props) {
             </div>
             <button
               onClick={start}
-              className="rounded-md bg-accent-strong px-6 py-2.5 text-sm font-semibold text-on-accent transition hover:bg-accent-strong-hover"
+              className="rounded-field bg-accent-strong px-6 py-2.5 text-sm font-semibold text-on-accent transition hover:bg-accent-strong-hover"
             >
               {done > 0 ? t("updateAnalysis", { done, total }) : t("startFull")}
             </button>
@@ -277,15 +269,15 @@ export function StatsView({ games, username, onBack, onOpenGame }: Props) {
               )}
               <button
                 onClick={stop}
-                className="ml-auto rounded-md bg-btn px-3 py-1 text-xs text-ink-soft transition hover:bg-btn-hover"
+                className="ml-auto rounded-field border border-line bg-surface px-3 py-1 text-xs text-ink-soft transition hover:bg-btn"
                 title={t("stopTitle")}
               >
                 {t("stopBtn")}
               </button>
             </div>
-            <div className="h-2 overflow-hidden rounded bg-card-solid/60">
+            <div className="h-2 overflow-hidden rounded-full bg-btn">
               <div
-                className="h-full rounded bg-accent transition-[width] duration-300"
+                className="h-full rounded-full bg-accent transition-[width] duration-300"
                 style={{
                   width: `${
                     ((progress.gameIndex + (progress.moveTotal > 0 ? progress.moveDone / progress.moveTotal : 0)) /
@@ -299,7 +291,7 @@ export function StatsView({ games, username, onBack, onOpenGame }: Props) {
         )}
 
         {finished && allDone && (
-          <div className="mb-6 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-accent-soft-text">
+          <div className="mb-6 rounded-lg border border-accent/30 bg-accent-soft px-4 py-3 text-sm text-accent-soft-text">
             {t("doneBanner", { games: total, moves: list.reduce((s, g) => s + g.moves, 0) })}
           </div>
         )}
@@ -380,9 +372,9 @@ export function StatsView({ games, username, onBack, onOpenGame }: Props) {
                         label={t(tabIdKey(tc))}
                         total={r.all.total}
                         parts={[
-                          { value: r.all.wins, cls: "bg-emerald-500", lines: () => [t(tabIdKey(tc)), `${t("winsWord")}: ${r.all.wins}`] },
-                          { value: r.all.draws, cls: "bg-neutral-500", lines: () => [t(tabIdKey(tc)), `${t("drawsWord")}: ${r.all.draws}`] },
-                          { value: r.all.losses, cls: "bg-red-500", lines: () => [t(tabIdKey(tc)), `${t("lossesWord")}: ${r.all.losses}`] },
+                          { value: r.all.wins, cls: "bg-accent", lines: () => [t(tabIdKey(tc)), `${t("winsWord")}: ${r.all.wins}`] },
+                          { value: r.all.draws, cls: "bg-line-strong", lines: () => [t(tabIdKey(tc)), `${t("drawsWord")}: ${r.all.draws}`] },
+                          { value: r.all.losses, cls: "bg-danger", lines: () => [t(tabIdKey(tc)), `${t("lossesWord")}: ${r.all.losses}`] },
                         ]}
                       />
                     );
@@ -390,13 +382,13 @@ export function StatsView({ games, username, onBack, onOpenGame }: Props) {
                 </div>
                 <div className="mt-3 flex gap-4 text-[11px] text-ink-mute">
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> {t("winsWord")}
+                    <span className="h-2.5 w-2.5 rounded-sm bg-accent" /> {t("winsWord")}
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-neutral-500" /> {t("drawsWord")}
+                    <span className="h-2.5 w-2.5 rounded-sm bg-line-strong" /> {t("drawsWord")}
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-red-500" /> {t("lossesWord")}
+                    <span className="h-2.5 w-2.5 rounded-sm bg-danger" /> {t("lossesWord")}
                   </span>
                 </div>
               </div>
@@ -448,8 +440,11 @@ function HeadlineStrip({ games }: { games: GameSummary[] }) {
   const slope = trend.slope20;
   return (
     <section className={card}>
-      <h2 className={cardTitle}>{t("secHeadline")}</h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h2 className={`${cardTitle} mb-0`}>{t("secHeadline")}</h2>
+        <span className="eyebrow">{t("thisWeek")}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-5 sm:grid-cols-5">
         <Metric label={t("winrateWord")} value={fmtPct(r.all.winrate)} sub={`${r.all.wins}W ${r.all.draws}D ${r.all.losses}L`} />
         <Metric
           label={t("perfWord")}
@@ -474,10 +469,10 @@ function HeadlineStrip({ games }: { games: GameSummary[] }) {
 
 function Metric({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-md bg-card-solid/40 p-3" title={sub && sub.length > 30 ? sub : undefined}>
-      <div className="text-xs uppercase tracking-wide text-ink-faint">{label}</div>
-      <div className="mt-0.5 text-xl font-semibold tabular-nums text-ink">{value}</div>
-      {sub && sub.length <= 30 && <div className="mt-0.5 text-[10px] leading-tight text-ink-faint">{sub}</div>}
+    <div className="min-w-0" title={sub && sub.length > 30 ? sub : undefined}>
+      <div className="eyebrow">{label}</div>
+      <div className="mt-1 font-display text-2xl tracking-tight text-ink">{value}</div>
+      {sub && sub.length <= 30 && <div className="mt-1 text-[10px] leading-tight text-ink-faint">{sub}</div>}
     </div>
   );
 }
@@ -598,7 +593,7 @@ function MotifsAndAutopsy({
           className="absolute inset-x-0 bottom-0 flex h-10 items-center justify-center rounded-b-lg bg-gradient-to-t from-card-solid via-card-solid/85 to-transparent text-xs font-medium text-ink-soft transition hover:text-ink"
           aria-label={t("statsShowMore")}
         >
-          {t("statsShowMore")} ↓
+          {t("statsShowMore")} <ChevronDownIcon size={13} />
         </button>
       )}
       {autopsyHasMore && autopsyOpen && (
@@ -607,7 +602,7 @@ function MotifsAndAutopsy({
           className="mt-1 w-full rounded-md py-1.5 text-xs font-medium text-ink-faint transition hover:bg-btn hover:text-ink-soft"
           aria-label={t("statsShowLess")}
         >
-          {t("statsShowLess")} ↑
+          {t("statsShowLess")} <ChevronDownIcon size={13} className="rotate-180" />
         </button>
       )}
       </div>
@@ -653,13 +648,13 @@ function PhaseCard({ games }: { games: GameSummary[] }) {
                 title={`${name(r.phase)} · ${r.leakPer30.toFixed(1)} ${t("leakPer30")}`}
               >
                 <div
-                  className="h-full rounded bg-orange-500/70"
+                  className="h-full rounded bg-warn-text/70"
                   style={{ width: `${(r.leakPer30 / max) * 100}%` }}
                 />
               </div>
             </div>
           ))}
-          <div className="text-[10px] text-ink-faint">{t("leakPer30")} →</div>
+          <div className="text-[10px] text-ink-faint">{t("leakPer30")}</div>
         </div>
       )}
     </div>
@@ -708,7 +703,7 @@ function ConversionCard({ list, onOpenGame }: { list: GameSummary[]; onOpenGame:
               <button
                 key={g.id}
                 onClick={() => onOpenGame(g.id)}
-                className="rounded-full bg-red-500/15 px-2.5 py-1 text-[11px] text-red-400 ring-1 ring-red-500/30 transition hover:bg-red-500/25"
+                className="rounded-full bg-danger/15 px-2.5 py-1 text-[11px] text-danger ring-1 ring-danger/30 transition hover:bg-danger/25"
                 title={`${t("thrownWins")} · ${t("reviewFromHere")}`}
               >
                 vs {g.oppName} · {g.peak}%
@@ -743,7 +738,7 @@ function ClockCard({ games }: { games: GameSummary[] }) {
               { label: t("from20to60s"), value: c.bad20To60 },
               { label: t("gt60s"), value: c.badGt60 },
             ]}
-            colorFor={(_, i) => ["bg-red-500/80", "bg-orange-400/80", "bg-sky-500/70"][i]}
+            colorFor={(_, i) => ["bg-danger/80", "bg-warn-text/80", "bg-accent"][i]}
           />
         </div>
         <div className="space-y-3">
@@ -768,7 +763,7 @@ function ClockCard({ games }: { games: GameSummary[] }) {
               { label: t("phaseMiddlegame"), value: c.avgThink.middlegame ?? 0, sub: "s" },
               { label: t("phaseEndgame"), value: c.avgThink.endgame ?? 0, sub: "s" },
             ]}
-            colorFor={() => "bg-emerald-500/70"}
+            colorFor={() => "bg-accent/70"}
             format={(v) => `${v.toFixed(1)}s`}
           />
         </div>
@@ -871,7 +866,7 @@ function OpeningTable({ games }: { games: GameSummary[] }) {
         title={r.postBookDrop != null ? `${r.postBookDrop.toFixed(1)} · ${t("postBookHint")}` : undefined}
       >
         {r.postBookDrop != null ? (
-          <span className={r.postBookDrop >= 8 ? "text-danger" : r.postBookDrop >= 4 ? "text-orange-400" : "text-ink-faint"}>
+          <span className={r.postBookDrop >= 8 ? "text-danger" : r.postBookDrop >= 4 ? "text-warn-text" : "text-ink-faint"}>
             −{r.postBookDrop.toFixed(1)}
           </span>
         ) : (
@@ -910,7 +905,7 @@ function OpeningTable({ games }: { games: GameSummary[] }) {
           className="absolute inset-x-0 bottom-0 flex h-10 items-center justify-center rounded-b-lg bg-gradient-to-t from-card-solid via-card-solid/85 to-transparent text-xs font-medium text-ink-soft transition hover:text-ink"
           aria-label={t("statsShowMore")}
         >
-          {t("statsShowMore")} ↓
+          {t("statsShowMore")} <ChevronDownIcon size={13} />
         </button>
       )}
       {hasMore && expanded && (
@@ -919,7 +914,7 @@ function OpeningTable({ games }: { games: GameSummary[] }) {
           className="mt-1 w-full rounded-md py-1.5 text-xs font-medium text-ink-faint transition hover:bg-btn hover:text-ink-soft"
           aria-label={t("statsShowLess")}
         >
-          {t("statsShowLess")} ↑
+          {t("statsShowLess")} <ChevronDownIcon size={13} className="rotate-180" />
         </button>
       )}
     </div>

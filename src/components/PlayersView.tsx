@@ -1,23 +1,22 @@
 /**
- * Players grid - the app's home screen: every tracked chess.com account as
- * a card (monogram avatar, nickname + title, per-time-class ratings, time
- * since the last played game, stored-games count). Cards open the game list;
- * players are added/removed here (settings no longer owns the username).
- *
- * Data flow: cards render instantly from our SQLite (GET players), then the
- * server tops up ratings (TTL 10 min) and - per player, sequentially - the
- * games archive, so "last played" is checked every time the page opens.
+ * Today / Players - the home screen. A calm overview above the tracked
+ * players: continue the latest review, then a readable list of accounts.
+ * Players are added/removed here; cards open the game list.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Game } from "../api/games";
 import {
   PlayerNotFoundError,
   addPlayer,
   fetchPlayers,
   removePlayer,
+  type AnalysisMeta,
   type PlayerCard,
 } from "../api/reviewDb";
 import { useI18n } from "../i18n";
 import { Spinner } from "./Spinner";
+import { Button, Card, EmptyState, PageHeader } from "./ui";
+import { ChevronRightIcon, PlusIcon, TodayIcon } from "./icons";
 
 // ---- pure helpers (unit-tested) --------------------------------------------
 
@@ -32,7 +31,7 @@ export function monogram(name: string): string {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
-/** Deterministic hue (0-359) from a username, so each card has its own colour. */
+/** Deterministic hue (0-359) from a username, so each avatar has its own tone. */
 export function hueOf(name: string): number {
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
@@ -73,9 +72,24 @@ interface Props {
   legacyUsername?: string;
   /** called after a successful legacy seed (clears it from storage) */
   onLegacySeeded?: () => void;
+  /** latest game for the currently selected player, if any */
+  recent?: { username: string; game: Game & { analysis: AnalysisMeta | null } } | null;
+  /** open the latest review */
+  onContinue?: (game: Game) => void;
+  onDemo?: () => void;
+  /** keep the shell's player selector in sync */
+  onPlayersChanged?: (players: PlayerCard[]) => void;
 }
 
-export function PlayersView({ onOpen, legacyUsername, onLegacySeeded }: Props) {
+export function PlayersView({
+  onOpen,
+  legacyUsername,
+  onLegacySeeded,
+  recent,
+  onContinue,
+  onDemo,
+  onPlayersChanged,
+}: Props) {
   const { t, locale } = useI18n();
   const [players, setPlayers] = useState<PlayerCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,31 +98,43 @@ export function PlayersView({ onOpen, legacyUsername, onLegacySeeded }: Props) {
   const [removeTarget, setRemoveTarget] = useState<PlayerCard | null>(null);
   const loadedLegacy = useRef(false);
 
-  const load = useCallback(async (refresh: boolean) => {
-    setError(null);
-    if (refresh) setRefreshing(true);
-    try {
-      const list = await fetchPlayers(false);
-      setPlayers(list);
-      if (refresh) {
-        // ratings top-up server-side, then per-player game archives so
-        // "last played" is truly current (sequential: polite to the API)
-        for (const p of list) {
-          try {
-            await fetch(`/api/db/players/${encodeURIComponent(p.username)}/games?refresh=1`);
-          } catch {
-            /* one failure must not stop the rest */
+  const notify = useCallback(
+    (list: PlayerCard[]) => {
+      onPlayersChanged?.(list);
+    },
+    [onPlayersChanged],
+  );
+
+  const load = useCallback(
+    async (refresh: boolean) => {
+      setError(null);
+      if (refresh) setRefreshing(true);
+      try {
+        const list = await fetchPlayers(false);
+        setPlayers(list);
+        notify(list);
+        if (refresh) {
+          // ratings top-up server-side, then per-player game archives so
+          // "last played" is truly current (sequential: polite to the API)
+          for (const p of list) {
+            try {
+              await fetch(`/api/db/players/${encodeURIComponent(p.username)}/games?refresh=1`);
+            } catch {
+              /* one failure must not stop the rest */
+            }
           }
+          const fresh = await fetchPlayers(true);
+          setPlayers(fresh);
+          notify(fresh);
         }
-        const fresh = await fetchPlayers(true);
-        setPlayers(fresh);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        setRefreshing(false);
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setRefreshing(false);
-    }
-  }, []);
+    },
+    [notify],
+  );
 
   useEffect(() => {
     void load(true);
@@ -126,63 +152,119 @@ export function PlayersView({ onOpen, legacyUsername, onLegacySeeded }: Props) {
         return load(false);
       })
       .catch(() => {});
-  }, [players, legacyUsername, load]);
+  }, [players, legacyUsername, load, onLegacySeeded]);
 
   const sorted = useMemo(() => (players ? sortPlayers(players) : null), [players]);
+  const now = Date.now();
 
   return (
-    <div>
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-ink">{t("playersTitle")}</h2>
-          <p className="text-xs text-ink-faint">{t("playersSubtitle")}</p>
-        </div>
-        <button
-          onClick={() => void load(true)}
-          disabled={refreshing}
-          className="ml-auto flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-ink-mute transition hover:bg-btn hover:text-ink disabled:opacity-50"
-          title={t("playersRefresh")}
-        >
-          {refreshing ? <Spinner className="h-4 w-4" /> : null}
-          {t("playersRefresh")}
-        </button>
-      </div>
+    <div className="mx-auto w-full max-w-6xl">
+      <PageHeader
+        eyebrow={t("todayEyebrow")}
+        title={t("todayTitle")}
+        subtitle={t("todaySubtitle")}
+        actions={
+          <Button
+            variant="secondary"
+            onClick={() => void load(true)}
+            disabled={refreshing}
+          >
+            {refreshing && <Spinner className="h-3.5 w-3.5" />}
+            {refreshing ? t("refreshing") : t("refresh")}
+          </Button>
+        }
+      />
 
       {error && (
-        <div className="mb-4 rounded-lg bg-red-500/10 p-3 text-sm text-red-500 ring-1 ring-red-500/30">
+        <div className="mb-5 rounded-card border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">
           {error}
         </div>
       )}
 
-      {sorted == null ? (
-        <div className="flex items-center gap-3 rounded-lg bg-card p-8 text-ink-mute ring-1 ring-line">
-          <Spinner className="h-5 w-5" /> {t("playersLoading")}
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="players-grid">
-          {sorted.map((p) => (
-            <PlayerCardTile
-              key={p.username}
-              player={p}
-              now={Date.now()}
-              locale={locale}
-              onOpen={() => onOpen(p.username)}
-              onRemove={() => setRemoveTarget(p)}
-            />
-          ))}
-          <button
-            onClick={() => setAddOpen(true)}
-            className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line text-ink-mute transition hover:border-accent hover:text-accent"
-            aria-label={t("addPlayer")}
-          >
-            <span className="text-3xl leading-none">+</span>
-            <span className="text-sm font-medium">{t("addPlayer")}</span>
-          </button>
-        </div>
+      {recent && onContinue && (
+        <Card className="mb-6 overflow-hidden">
+          <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div className="flex min-w-0 items-center gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+                <TodayIcon size={24} />
+              </div>
+              <div className="min-w-0">
+                <div className="eyebrow">{t("continueReview")}</div>
+                <div className="mt-1 truncate font-display text-2xl tracking-tight text-ink">
+                  {recent.game.white.name} <span className="text-ink-faint">vs</span> {recent.game.black.name}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-mute">
+                  <span className="font-mono">{recent.game.result}</span>
+                  {recent.game.analysis?.opening?.name && <span>· {recent.game.analysis.opening.name}</span>}
+                  {recent.game.analysis && (
+                    <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] text-accent-soft-text">
+                      {t("cachedShort")} · {recent.game.analysis.engine} · {recent.game.analysis.mode}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button variant="secondary" onClick={() => onOpen(recent.username)}>
+                {t("viewAllGames")}
+              </Button>
+              <Button variant="primary" onClick={() => onContinue(recent.game)}>
+                {t("continueReview")} <ChevronRightIcon size={15} />
+              </Button>
+            </div>
+          </div>
+        </Card>
       )}
 
-      {sorted != null && sorted.length === 0 && (
-        <p className="mt-4 text-center text-sm text-ink-mute">{t("playersEmpty")}</p>
+      {sorted == null ? (
+        <Card className="flex items-center gap-3 p-8 text-ink-mute">
+          <Spinner className="h-5 w-5" /> {t("playersLoading")}
+        </Card>
+      ) : sorted.length === 0 ? (
+        <EmptyState
+          icon={<TodayIcon size={28} />}
+          title={t("todayTitle")}
+          body={t("noPlayersToday")}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="primary" onClick={() => setAddOpen(true)}>
+                <PlusIcon size={16} /> {t("addPlayer")}
+              </Button>
+              {onDemo && (
+                <Button variant="secondary" onClick={onDemo}>
+                  {t("tryDemo")}
+                </Button>
+              )}
+            </div>
+          }
+        />
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">{t("playersSection")}</h2>
+              <p className="mt-0.5 text-xs text-ink-faint">
+                {t("playersSubtitle")}
+              </p>
+            </div>
+            <Button variant="ghost" onClick={() => setAddOpen(true)}>
+              <PlusIcon size={15} /> <span className="hidden sm:inline">{t("addPlayer")}</span>
+            </Button>
+          </div>
+
+          <ul data-testid="players-grid">
+            {sorted.map((p) => (
+              <PlayerRow
+                key={p.username}
+                player={p}
+                now={now}
+                locale={locale}
+                onOpen={() => onOpen(p.username)}
+                onRemove={() => setRemoveTarget(p)}
+              />
+            ))}
+          </ul>
+        </Card>
       )}
 
       {addOpen && (
@@ -201,7 +283,11 @@ export function PlayersView({ onOpen, legacyUsername, onLegacySeeded }: Props) {
           onClose={() => setRemoveTarget(null)}
           onRemoved={() => {
             setRemoveTarget(null);
-            setPlayers((prev) => (prev ? prev.filter((p) => p.username !== removeTarget.username) : prev));
+            setPlayers((prev) => {
+              const next = prev ? prev.filter((p) => p.username !== removeTarget.username) : prev;
+              if (next) notify(next);
+              return next;
+            });
           }}
         />
       )}
@@ -209,9 +295,9 @@ export function PlayersView({ onOpen, legacyUsername, onLegacySeeded }: Props) {
   );
 }
 
-// ---- card ------------------------------------------------------------------
+// ---- player row ------------------------------------------------------------
 
-function PlayerCardTile({
+function PlayerRow({
   player: p,
   now,
   locale,
@@ -231,86 +317,68 @@ function PlayerCardTile({
   const rating = (v: number | undefined) => (v != null ? String(v) : "–");
 
   return (
-    <div className="group relative">
-      <button
-        onClick={onOpen}
-        className="flex h-full w-full flex-col gap-3 rounded-xl bg-card p-4 text-left ring-1 ring-line transition hover:ring-accent/60"
-      >
-        <div className="flex items-center gap-3">
+    <li className="group border-b border-line last:border-b-0">
+      <div className="flex items-center gap-3 px-4 py-4 transition hover:bg-btn/60 sm:px-5">
+        <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <span
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-bold text-white"
-            style={{ backgroundColor: `hsl(${hue} 55% 45%)` }}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white/95"
+            style={{ backgroundColor: `hsl(${hue} 24% 42%)` }}
             aria-hidden
           >
             {monogram(p.username)}
           </span>
-          <span className="min-w-0">
-            <span className="flex items-center gap-1.5">
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
               {p.title && (
-                <span className="rounded bg-amber-500/20 px-1 text-[10px] font-bold text-amber-500">
+                <span className="rounded-full bg-warn px-1.5 py-0.5 text-[9px] font-semibold text-warn-text">
                   {p.title}
                 </span>
               )}
               <span className="truncate text-sm font-semibold text-ink">{p.username}</span>
+              <span className="hidden text-xs text-ink-faint sm:inline">· {lastPlayed}</span>
             </span>
-            <span className="mt-0.5 block truncate text-xs text-ink-faint" title={t("lastPlayed")}>
-              {lastPlayed}
+            <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-mute">
+              <span className="sm:hidden">{lastPlayed}</span>
+              <span>
+                {t("playerGamesCount", { n: p.games })}
+                {p.analyzed > 0 && ` · ${t("playerAnalyzedCount", { n: p.analyzed })}`}
+              </span>
             </span>
           </span>
-        </div>
 
-        <div className="grid grid-cols-4 gap-1 text-center text-xs">
-          {(
-            [
-              ["Blitz", rating(p.ratings.blitz)],
-              ["Rapid", rating(p.ratings.rapid)],
-              ["Classical", rating(p.ratings.classical)],
-              ["Puzzles", rating(p.ratings.puzzles)],
-            ] as const
-          ).map(([label, value]) => (
-            <span key={label} className="rounded-md bg-app px-1 py-1.5">
-              <span className="block text-[9px] uppercase tracking-wide text-ink-faint">{label}</span>
-              <span className="block font-semibold tabular-nums text-ink-soft">{value}</span>
-            </span>
-          ))}
-        </div>
-
-        <div className="mt-auto flex items-center justify-between text-[11px] text-ink-faint">
-          <span>
-            {t("playerGamesCount", { n: p.games })}
-            {p.analyzed > 0 && ` · ${t("playerAnalyzedCount", { n: p.analyzed })}`}
+          <span className="hidden items-center gap-4 text-right text-xs sm:flex">
+            {(
+              [
+                ["Blitz", rating(p.ratings.blitz)],
+                ["Rapid", rating(p.ratings.rapid)],
+                ["Classical", rating(p.ratings.classical)],
+                ["Puzzles", rating(p.ratings.puzzles)],
+              ] as const
+            ).map(([label, value]) => (
+              <span key={label} className="w-14">
+                <span className="block text-[9px] uppercase tracking-wider text-ink-faint">{label}</span>
+                <span className="block font-mono text-sm text-ink-soft">{value}</span>
+              </span>
+            ))}
           </span>
-          <span className="text-accent opacity-0 transition group-hover:opacity-100">
-            {t("playerOpen")} →
-          </span>
-        </div>
-      </button>
+          <ChevronRightIcon size={17} className="shrink-0 text-ink-faint transition group-hover:text-accent" />
+        </button>
 
-      <button
-        onClick={onRemove}
-        aria-label={t("removePlayer")}
-        title={t("removePlayer")}
-        className="absolute right-2 top-2 rounded-md p-1 text-ink-faint opacity-0 transition hover:bg-btn hover:text-red-500 focus:opacity-100 group-hover:opacity-100"
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
+        <button
+          onClick={onRemove}
+          aria-label={t("removePlayer")}
+          title={t("removePlayer")}
+          className="rounded-field p-1.5 text-ink-faint opacity-100 transition hover:bg-danger-soft hover:text-danger focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
         >
-          <path d="M3 6h18" />
-          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-          <line x1="10" y1="11" x2="10" y2="17" />
-          <line x1="14" y1="11" x2="14" y2="17" />
-        </svg>
-      </button>
-    </div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M3 6h18" />
+            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+            <path d="M10 11v6M14 11v6" />
+          </svg>
+        </button>
+      </div>
+    </li>
   );
 }
 
@@ -319,12 +387,12 @@ function PlayerCardTile({
 function ModalShell({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-[2px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md rounded-xl bg-card-solid p-5 shadow-2xl ring-1 ring-line-strong">
+      <div className="w-full max-w-md rounded-card border border-line bg-card-solid p-6 shadow-2xl">
         {children}
       </div>
     </div>
@@ -365,8 +433,8 @@ function AddPlayerModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
 
   return (
     <ModalShell onClose={onClose}>
-      <h3 className="mb-1 text-base font-semibold text-ink">{t("addPlayerTitle")}</h3>
-      <p className="mb-4 text-xs text-ink-faint">{t("addPlayerHint")}</p>
+      <h3 className="font-display text-xl tracking-tight text-ink">{t("addPlayerTitle")}</h3>
+      <p className="mb-4 mt-1 text-xs text-ink-faint">{t("addPlayerHint")}</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -381,24 +449,17 @@ function AddPlayerModal({ onClose, onAdded }: { onClose: () => void; onAdded: ()
           autoComplete="off"
           spellCheck={false}
           maxLength={25}
-          className="w-full rounded-md bg-app px-3 py-2 text-sm text-ink ring-1 ring-line outline-none transition focus:ring-accent"
+          className="w-full rounded-field border border-line-strong bg-surface px-3 py-2 text-sm text-ink outline-none transition focus:border-accent"
         />
-        {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
-        <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md px-3 py-1.5 text-sm text-ink-mute transition hover:bg-btn"
-          >
+        {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
             {t("cancel")}
-          </button>
-          <button
-            type="submit"
-            disabled={busy || value.trim().length === 0}
-            className="rounded-md bg-accent-strong px-4 py-1.5 text-sm font-medium text-on-accent transition hover:bg-accent-strong-hover disabled:opacity-50"
-          >
+          </Button>
+          <Button variant="primary" type="submit" disabled={busy || value.trim().length === 0}>
+            {busy && <Spinner className="h-3.5 w-3.5" />}
             {t("addPlayerBtn")}
-          </button>
+          </Button>
         </div>
       </form>
     </ModalShell>
@@ -433,8 +494,8 @@ function RemovePlayerModal({
 
   return (
     <ModalShell onClose={onClose}>
-      <h3 className="mb-1 text-base font-semibold text-red-500">{t("removePlayerTitle")}</h3>
-      <p className="text-sm text-ink-soft">
+      <h3 className="font-display text-xl tracking-tight text-danger">{t("removePlayerTitle")}</h3>
+      <p className="mt-2 text-sm text-ink-soft">
         {t("removeConfirmBody", {
           username: player.username,
           games: player.games,
@@ -442,23 +503,15 @@ function RemovePlayerModal({
         })}
       </p>
       <p className="mt-2 text-xs text-ink-faint">{t("removeConfirmHint")}</p>
-      {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
-      <div className="mt-4 flex justify-end gap-2">
-        <button
-          onClick={onClose}
-          disabled={busy}
-          className="rounded-md px-3 py-1.5 text-sm text-ink-mute transition hover:bg-btn"
-        >
+      {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="ghost" onClick={onClose} disabled={busy}>
           {t("cancel")}
-        </button>
-        <button
-          onClick={() => void confirm()}
-          disabled={busy}
-          className="flex items-center gap-2 rounded-md bg-red-600 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50"
-        >
-          {busy && <Spinner className="h-4 w-4" />}
+        </Button>
+        <Button variant="danger" onClick={() => void confirm()} disabled={busy}>
+          {busy && <Spinner className="h-3.5 w-3.5" />}
           {t("removePlayerBtn")}
-        </button>
+        </Button>
       </div>
     </ModalShell>
   );

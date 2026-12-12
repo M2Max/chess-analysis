@@ -19,7 +19,7 @@ export interface Settings {
   analysis: AnalysisMode;
   /** UI language; italian is the default */
   lang: Lang;
-  /** colour theme; dark is the default (the original look) */
+  /** colour theme; Fjord light is the default, Polar night is optional */
   theme: Theme;
 }
 
@@ -33,7 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showArrow: true,
   analysis: "fast",
   lang: "it",
-  theme: "dark",
+  theme: "light",
 };
 
 /** localStorage may be unavailable (private mode, tests, non-browser). */
@@ -60,7 +60,8 @@ function parse(raw: string): Settings {
     showArrow: parsed.showArrow !== false,
     analysis: parsed.analysis === "deep" ? "deep" : "fast",
     lang: parsed.lang === "en" ? "en" : "it",
-    theme: parsed.theme === "light" ? "light" : "dark",
+    theme:
+      parsed.theme === "dark" ? "dark" : parsed.theme === "system" ? "system" : "light",
   };
 }
 

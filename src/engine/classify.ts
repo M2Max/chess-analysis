@@ -383,23 +383,22 @@ export function categoryColorClass(cat: Category | null | undefined): string {
 export function categoryBgClass(cat: Category | null | undefined): string {
   switch (cat) {
     case "brilliant":
-      return "bg-blue-200";
+      return "cat-bg-brilliant";
     case "best":
     case "excellent":
     case "good":
-      return "bg-emerald-200";
+      return "cat-bg-best";
     case "great":
-      return "bg-sky-200";
+      return "cat-bg-great";
     case "inaccuracy":
-      return "bg-yellow-200";
+      return "cat-bg-inaccuracy";
     case "mistake":
-      return "bg-orange-200";
+      return "cat-bg-mistake";
     case "blunder":
     case "missedwin":
-      return "bg-red-200";
+      return "cat-bg-blunder";
     case "opening":
-      // light tan / brown
-      return "bg-amber-200";
+      return "cat-bg-opening";
     default:
       return "";
   }
@@ -409,23 +408,22 @@ export function categoryBgClass(cat: Category | null | undefined): string {
 export function categoryDarkClass(cat: Category | null | undefined): string {
   switch (cat) {
     case "brilliant":
-      return "text-blue-800";
+      return "cat-on-brilliant";
     case "best":
     case "excellent":
     case "good":
-      return "text-emerald-800";
+      return "cat-on-best";
     case "great":
-      return "text-sky-800";
+      return "cat-on-great";
     case "inaccuracy":
-      return "text-yellow-800";
+      return "cat-on-inaccuracy";
     case "mistake":
-      return "text-orange-800";
+      return "cat-on-mistake";
     case "blunder":
     case "missedwin":
-      return "text-red-800";
+      return "cat-on-blunder";
     case "opening":
-      // dark brown on the tan badge background
-      return "text-amber-900";
+      return "cat-on-opening";
     default:
       return "text-white";
   }

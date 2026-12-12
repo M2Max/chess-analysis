@@ -120,7 +120,7 @@ export function MoveStrip({ state, onSelectMove }: Props) {
   return (
     <div
       ref={wrapRef}
-      className="relative mt-3 h-[52px] select-none overflow-hidden lg:hidden"
+      className="relative mt-3 h-[54px] select-none overflow-hidden lg:hidden"
       style={{ touchAction: "pan-y" }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -152,20 +152,17 @@ export function MoveStrip({ state, onSelectMove }: Props) {
               <div
                 key={idx}
                 data-current={isCurrent ? "1" : undefined}
-                className={`flex h-11 shrink-0 flex-col items-center justify-center rounded-md text-sm ring-1 ${
-                  // selected: green text + glow only - NO background
+                className={`flex h-11 shrink-0 flex-col items-center justify-center rounded-field border text-sm ${
                   isCurrent
-                    ? "bg-transparent text-accent-soft-text ring-transparent"
-                    : "bg-card-solid/70 text-ink-soft ring-line"
+                    ? "border-accent bg-accent-soft text-accent-soft-text"
+                    : "border-line bg-surface text-ink-soft"
                 }`}
                 style={{
                   width: CELL,
                   opacity,
                   filter: blur > 0 ? `blur(${blur}px)` : undefined,
                   // green glow when selected - no highlight background
-                  boxShadow: isCurrent
-                    ? "0 0 14px rgba(52, 211, 153, 0.55), 0 0 4px rgba(52, 211, 153, 0.35)"
-                    : undefined,
+                  boxShadow: isCurrent ? "0 1px 2px rgba(20,25,24,.06)" : undefined,
                   transition: drag ? "none" : "opacity 200ms ease-out, filter 200ms ease-out, box-shadow 200ms ease-out, color 150ms",
                 }}
               >

@@ -37,16 +37,17 @@ same settings object): **flip board** (⇅ - games open with the side the
 reviewed player played below) and **best-move arrow** (➤ - show/hide the
 engine's suggested move on the board).
 
-Top-bar buttons (right-aligned): **theme** (dark, default / light) and
-**language** (Italiano, default / English - the top bar also carries the
-statistics and settings buttons).
+Top-bar controls (right-aligned): player switcher, search / command palette
+(⌘K), **theme** (Fjord light, default / Polar night / system) and **language**
+(Italiano, default / English). The left rail carries Today, Games, Study,
+Progress and Settings; Review opens in a focus mode with its own back button.
 
 **Game-list retrieval:** the server performs the retrieval and
 keeps each player's games in its SQLite database (`server/db.ts`). The
 same-day rule applies server-side: a fresh retrieval happens only when the
 player's latest stored fetch is not from today (or "↻ Refresh" forces one).
-The settings screen's "← Games" button returns to the in-memory list
-instantly; the list header shows when it was fetched.
+The Games list keeps the fetched games in memory, so returning to it is
+instant; the list header shows when it was fetched.
 
 ### Multi-threading
 

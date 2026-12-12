@@ -218,8 +218,20 @@ export function getDb(): Database {
   return database;
 }
 
-/** Test hook: point the module at a temp file (call before first getDb()). */
+/**
+ * Test hook: point the module at a fresh temp file. Closing the previous
+ * handle keeps the per-file SQLite databases isolated even when Bun runs
+ * several test files in the same process.
+ */
 export function setDbPathForTests(p: string): void {
+  if (db) {
+    try {
+      db.close();
+    } catch {
+      /* already closed */
+    }
+    db = null;
+  }
   process.env.DATABASE_PATH = p;
 }
 

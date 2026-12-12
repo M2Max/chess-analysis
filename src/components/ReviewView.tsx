@@ -22,7 +22,6 @@ import { detectOpening, openingIndex, type Opening } from "../api/openings";
 import { usePreventPageZoom } from "../hooks/usePreventPageZoom";
 import { useEngineLoad } from "../hooks/useEngineLoad";
 import { useI18n } from "../i18n";
-import { CategorySymbol } from "./CategorySymbol";
 import { BoardSymbol } from "./BoardSymbol";
 import { boardDarkSquareStyle, boardLightSquareStyle } from "./boardTheme";
 import { useClickMove } from "./clickMove";
@@ -36,6 +35,7 @@ import { MoveStrip } from "./MoveStrip";
 import { EvalChart } from "./EvalChart";
 import { EngineProgress } from "./EngineProgress";
 import { Spinner } from "./Spinner";
+import { Button, Card, Segmented } from "./ui";
 
 let genCounter = 0;
 
@@ -84,6 +84,7 @@ export function ReviewView({
   /** engine asset download progress (first run on a device) */
   const engineLoad = useEngineLoad(engineKind, threads);
   const [state, dispatch] = useReducer(reviewReducer, initialReviewState);
+  const [mobileTab, setMobileTab] = useState<"moves" | "lines" | "info">("moves");
   const stateRef = useRef(state);
   stateRef.current = state;
   // debug hook: browser scripts (scripts/debug-*) can read the live state
@@ -574,24 +575,21 @@ export function ReviewView({
   if (state.status === "error" || (state.status === "loading" && !curNode)) {
     return (
       <div className="mx-auto mt-16 max-w-lg">
-        <div className="rounded-lg bg-card p-8 text-center ring-1 ring-line">
+        <Card className="p-8 text-center">
           {state.status === "error" ? (
             <>
-              <div className="mb-2 text-sm font-medium text-danger">{t("reviewFailed")}</div>
-              <p className="mb-6 text-sm text-ink-mute">{state.error}</p>
-              <button
-                onClick={onBack}
-                className="rounded-md bg-accent-strong px-4 py-2 text-sm font-medium text-on-accent hover:bg-accent-strong-hover"
-              >
-                {t("backToGamesFull")}
-              </button>
+              <div className="font-display text-xl tracking-tight text-danger">{t("reviewFailed")}</div>
+              <p className="mt-2 text-sm text-ink-mute">{state.error}</p>
+              <Button variant="primary" className="mt-6" onClick={onBack}>
+                <BackIcon /> {t("backToGamesFull")}
+              </Button>
             </>
           ) : (
             <div className="flex items-center justify-center gap-3 py-4 text-ink-mute">
               <Spinner className="h-5 w-5" /> {t("preparing")}
             </div>
           )}
-        </div>
+        </Card>
       </div>
     );
   }
@@ -605,80 +603,92 @@ export function ReviewView({
   const arrowUci = showArrow && curNode.score && rawArrow && rawArrow !== "0000" ? rawArrow : null;
   const whiteAcc = accuracyFor(state, "w");
   const blackAcc = accuracyFor(state, "b");
+  const resultTitle = resultLabel(meta.result, meta.white.name, meta.black.name, t);
 
   const navBtn =
-    "inline-flex items-center justify-center rounded-md bg-btn px-2.5 py-1.5 text-sm text-ink-soft transition hover:bg-btn-hover disabled:opacity-40 disabled:hover:bg-btn";
+    "inline-flex h-9 w-9 items-center justify-center rounded-field border border-line bg-surface text-ink-mute transition hover:bg-btn hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-surface";
+
+  const playerCard = (
+    <Card className="p-4">
+      <div className="eyebrow mb-3">{t("playersSection")}</div>
+      {(["w", "b"] as const).map((c) => {
+        const p = c === "w" ? meta.white : meta.black;
+        const acc = c === "w" ? whiteAcc : blackAcc;
+        return (
+          <div key={c} className="flex items-center gap-3 border-t border-line py-2.5 first:border-t-0 first:pt-0">
+            <span
+              className="h-3.5 w-3.5 shrink-0 rounded-full border border-line-strong"
+              style={{ background: c === "w" ? "var(--board-light)" : "var(--board-dark)" }}
+              aria-hidden
+            />
+            <span className="min-w-0 flex-1 truncate text-sm text-ink-soft">
+              {p.name}
+              {p.rating != null && <span className="text-ink-faint"> ({p.rating})</span>}
+            </span>
+            <span className="font-mono text-sm text-ink">{acc.value != null ? `${acc.value}%` : "…"}</span>
+          </div>
+        );
+      })}
+      <div className="mt-3 border-t border-line pt-3 text-xs text-ink-faint">
+        {meta.dateLabel}
+        {meta.timeControl && ` · ${meta.timeControl}`}
+        {opening && (
+          <div className="mt-1 truncate text-ink-mute" title={opening.name}>
+            {opening.name} <span className="text-ink-faint">· {opening.eco}</span>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
 
   return (
-    <div ref={rootRef}>
-      {/* header - two rows: (back · "USER wins" title · players/accuracy
-          chips top-aligned on the right) then date + opening. Keeping the
-          chips in the title row guarantees they start at the title's height
-          even with long names (the title truncates instead of pushing them
-          to a second line). */}
-      <div className="mb-2 lg:mb-4">
-        <div className="flex items-start gap-x-2">
-          <button
-            onClick={onBack}
-            className="rounded-md px-2 py-1 text-sm text-ink-mute transition hover:bg-btn hover:text-ink-soft"
-          >
-            {t("backToGames")}
-          </button>
-          <h1 className="min-w-0 flex-1 truncate pt-1 text-base font-semibold leading-tight text-ink">
-            {resultLabel(meta.result, meta.white.name, meta.black.name, t)}
-          </h1>
-          {/* mobile: compact players + accuracy next to the result, so the
-              full card below the board can go away (vertical space) */}
-          <div className="ml-auto flex shrink-0 flex-col items-end gap-0.5 pt-0.5 text-[11px] leading-tight lg:hidden">
-          {(["w", "b"] as const).map((c) => {
-            const p = c === "w" ? meta.white : meta.black;
-            const acc = c === "w" ? whiteAcc : blackAcc;
-            return (
-              <span key={c} className="flex min-w-0 items-center gap-1.5">
-                <span
-                  className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                    c === "w" ? "bg-neutral-100 ring-1 ring-neutral-400" : "bg-neutral-950 ring-1 ring-neutral-500"
-                  }`}
-                />
-                <span className="max-w-[46vw] truncate text-ink-soft">
-                  {p.name}
-                  {p.rating != null && <span className="text-ink-faint"> ({p.rating})</span>}
-                </span>
-                <span className="font-mono text-ink-soft">{acc.value != null ? `${acc.value}%` : "…"}</span>
-              </span>
-            );
-          })}
+    <div ref={rootRef} className="mx-auto w-full max-w-[1120px]">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <div className="eyebrow">{t("reviewEyebrow")}</div>
+          <h1 className="mt-1 truncate font-display text-2xl tracking-tight text-ink lg:text-3xl">{resultTitle}</h1>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-faint">
+            <span>{meta.dateLabel}</span>
+            {meta.timeControl && <span>· {meta.timeControl}</span>}
+            {opening && <span className="truncate text-ink-mute">· {opening.name}</span>}
           </div>
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-xs text-ink-faint">
-            {meta.dateLabel}
-            {meta.timeControl && ` · ${meta.timeControl}`}
-          </span>
-          {opening && (
-            <span
-              className="inline-flex items-center gap-1.5 rounded-md bg-amber-500/15 px-2 py-1 text-xs text-cat-opening ring-1 ring-amber-500/40"
-              title={t("openingBookTitle", { eco: opening.eco, moves: Math.ceil(opening.depth / 2) })}
+        <div className="flex flex-wrap items-center gap-2">
+          {upgradable && (state.progress?.done ?? 0) === 0 && (
+            <Button
+              variant="primary"
+              onClick={upgrade}
+              title={t("upgradableTitle", {
+                engine: upgradable.engine,
+                mode: upgradable.mode,
+                curEngine: engineKind,
+                curMode: analysisMode,
+              })}
             >
-              <CategorySymbol category="opening" />
-              {opening.name} <span className="text-ink-faint">{opening.eco}</span>
+              {t("analyzeCurrent")}
+            </Button>
+          )}
+          {analyzing && (state.progress?.done ?? 0) > 0 && (
+            <span className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1.5 text-xs text-accent-soft-text">
+              <Spinner className="h-3 w-3" />
+              {t("analyzingProgress", { done: state.progress?.done ?? 0, total: state.progress?.total ?? 0 })}
+              <button onClick={cancelAnalysis} className="underline-offset-2 hover:underline">
+                {t("cancel")}
+              </button>
             </span>
           )}
         </div>
       </div>
 
-      {/* grid-cols-1 (minmax(0,1fr)) on mobile: without an explicit template the
-          implicit column is `auto` (max-content) and the move strip's track would
-          stretch the whole column - and the board - past the screen width */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        {/* left: board + nav */}
-        <div className="mx-auto w-full min-w-0 max-w-[600px]">
-          <div className="flex gap-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="mx-auto w-full min-w-0 max-w-[680px]">
+          <div className="flex gap-1.5 lg:gap-2">
             <EvalBar score={curNode.score} sideToMove={stm} flipped={orientation === "black"} />
             <div className="relative min-w-0 flex-1" ref={boardWrapRef}>
               <Chessboard
                 options={{
                   position: curNode.fen,
+                  showNotation: false,
                   boardOrientation: orientation,
                   animationDurationInMs: 120,
                   pieces: STAUNTY_PIECES,
@@ -696,7 +706,7 @@ export function ReviewView({
                         {
                           startSquare: arrowUci.slice(0, 2),
                           endSquare: arrowUci.slice(2, 4),
-                          color: "rgba(52, 211, 153, 0.55)",
+                          color: "rgba(95, 129, 145, 0.58)",
                         },
                       ]
                     : [],
@@ -709,7 +719,7 @@ export function ReviewView({
                 boardWrapRef={boardWrapRef}
               />
               {analyzing && (state.progress?.done ?? 0) === 0 && !upgradable && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded bg-neutral-950/70 backdrop-blur-[2px]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-[10px] bg-app/75 backdrop-blur-[2px]">
                   {engineLoad.status === "downloading" ? (
                     <EngineProgress state={engineLoad} className="w-full max-w-xs" />
                   ) : (
@@ -727,12 +737,9 @@ export function ReviewView({
                 </div>
               )}
             </div>
-            {/* mirrors the eval bar so the board stays optically centered */}
-            <div className="w-5 shrink-0" aria-hidden />
+            <div className="hidden w-5 shrink-0 lg:block" aria-hidden />
           </div>
 
-          {/* nav row - history nav is desktop-only (on mobile the move
-              strip is swiped with the finger) */}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <div className="hidden items-center gap-1 lg:flex">
               <button className={navBtn} onClick={() => nav("first")} disabled={state.cursor === 0} title={t("navFirst")}>
@@ -765,124 +772,65 @@ export function ReviewView({
               <button
                 onClick={onToggleArrow}
                 title={t("arrowTitle")}
-                className={`rounded-md px-3 py-1.5 text-sm transition ${
-                  showArrow
-                    ? "bg-btn text-accent hover:bg-btn-hover"
-                    : "bg-btn text-ink-faint hover:bg-btn-hover"
-                }`}
+                className={`${navBtn} ${showArrow ? "text-accent" : "text-ink-faint"}`}
               >
                 ➤
               </button>
             </div>
             {onBranch && (
-              <button
-                onClick={() => nav("mainline")}
-                className="rounded-md bg-branch/20 px-3 py-1.5 text-sm text-branch ring-1 ring-branch/40 transition hover:bg-branch/30"
-                title={t("navMainline")}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <BackIcon /> {t("backToGame")}
-                </span>
-              </button>
-            )}
-            {upgradable && (state.progress?.done ?? 0) === 0 && (
-              <button
-                onClick={upgrade}
-                className="rounded-md bg-accent-strong px-3 py-1.5 text-xs font-semibold text-on-accent transition hover:bg-accent-strong-hover"
-                title={t("upgradableTitle", {
-                  engine: upgradable.engine,
-                  mode: upgradable.mode,
-                  curEngine: engineKind,
-                  curMode: analysisMode,
-                })}
-              >
-                {t("analyzeCurrent")}
-              </button>
+              <Button variant="secondary" onClick={() => nav("mainline")} title={t("navMainline")}>
+                <BackIcon /> {t("backToGame")}
+              </Button>
             )}
             <div className="ml-auto flex items-center gap-2 text-xs">
               {curNode.score && (
-                <span className="rounded bg-score px-2 py-1 font-mono text-ink">
+                <span className="rounded-full bg-surface px-2.5 py-1 font-mono text-ink ring-1 ring-line">
                   {formatEval(curNode.score, stm)}
                 </span>
               )}
               {curNode.achievedDepth != null && (
-                <span className="text-ink-faint">d{curNode.achievedDepth}</span>
+                <span className="font-mono text-ink-faint">{t("depthLabel", { n: curNode.achievedDepth })}</span>
               )}
               {curNode.thinking && (
                 <span className="flex items-center gap-1.5 text-ink-mute">
                   <Spinner className="h-3 w-3" /> {t("thinking")}
                 </span>
               )}
-              {analyzing && (state.progress?.done ?? 0) > 0 && (
-                <span className="flex items-center gap-2 rounded bg-accent-soft px-2 py-1 text-accent-soft-text ring-1 ring-accent/30">
-                  <Spinner className="h-3 w-3" />
-                  {t("analyzingProgress", { done: state.progress?.done ?? 0, total: state.progress?.total ?? 0 })}
-                  <button onClick={cancelAnalysis} className="ml-1 underline-offset-2 hover:underline">
-                    {t("cancel")}
-                  </button>
-                </span>
-              )}
             </div>
           </div>
 
-          {/* mobile: horizontal move slider (desktop uses the vertical list) */}
           <MoveStrip state={state} onSelectMove={selectMove} />
-
-          {/* advantage graph (click to jump to a move) */}
           <EvalChart
             nodes={state.line.map((idx) => state.nodes[idx])}
             cursor={state.cursor}
             onSelect={selectMove}
           />
-
-          {/* desktop-only hint (mobile saves the vertical space) */}
           <p className="mt-2 hidden text-[11px] text-ink-faint lg:block">{t("dragHint")}</p>
+
+          <div className="mt-6 lg:hidden">
+            <Segmented<"moves" | "lines" | "info">
+              options={[
+                { id: "moves", label: t("movesTab") },
+                { id: "lines", label: t("linesTab") },
+                { id: "info", label: t("infoTab") },
+              ]}
+              value={mobileTab}
+              onChange={setMobileTab}
+              label={t("analysisTab")}
+            />
+            <div className="mt-3">
+              {mobileTab === "moves" && <MoveList state={state} onSelectMove={selectMove} />}
+              {mobileTab === "lines" && <TopLines fen={curNode.fen} stm={stm} multi={curNode.multi} onPlay={playPv} />}
+              {mobileTab === "info" && playerCard}
+            </div>
+          </div>
         </div>
 
-        {/* right: best lines (desktop) + players + moves */}
-        <div className="space-y-4">
-          {/* desktop: best lines above the players/accuracy card */}
-          <div className="hidden lg:block">
-            <TopLines fen={curNode.fen} stm={stm} multi={curNode.multi} onPlay={playPv} />
-          </div>
-          {/* players + accuracy card (desktop; mobile has the compact header
-              version next to the result) */}
-          <div className="hidden rounded-lg bg-card p-4 ring-1 ring-line lg:block">
-            {(["w", "b"] as const).map((c) => {
-              const p = c === "w" ? meta.white : meta.black;
-              const acc = c === "w" ? whiteAcc : blackAcc;
-              return (
-                <div key={c} className="flex items-center gap-3 py-1.5">
-                  <span
-                    className={`h-3.5 w-3.5 shrink-0 rounded-full ${
-                      c === "w" ? "bg-neutral-100 ring-1 ring-neutral-400" : "bg-neutral-950 ring-1 ring-neutral-500"
-                    }`}
-                  />
-                  <span className="min-w-0 flex-1 truncate text-sm text-ink-soft">
-                    {p.name}
-                    {p.rating != null && <span className="text-ink-faint"> ({p.rating})</span>}
-                  </span>
-                  <span className="text-xs text-ink-faint">
-                    {acc.value != null ? (
-                      <>
-                        <span className="font-mono text-sm text-ink-soft">{acc.value}%</span> acc
-                      </>
-                    ) : (
-                      "…"
-                    )}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* mobile: best lines below the board */}
-          <div className="lg:hidden">
-            <TopLines fen={curNode.fen} stm={stm} multi={curNode.multi} onPlay={playPv} />
-          </div>
-
+        <aside className="hidden space-y-4 lg:block">
+          <TopLines fen={curNode.fen} stm={stm} multi={curNode.multi} onPlay={playPv} />
+          {playerCard}
           <MoveList state={state} onSelectMove={selectMove} />
-        </div>
+        </aside>
       </div>
     </div>
   );

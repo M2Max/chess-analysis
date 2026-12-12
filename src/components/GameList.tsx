@@ -3,6 +3,15 @@ import type { Game } from "../api/games";
 import type { AnalysisMeta } from "../api/reviewDb";
 import { hasString, useI18n, type StrKey, type TFn } from "../i18n";
 import { Spinner } from "./Spinner";
+import { Button, Card, IconButton, PageHeader, Segmented } from "./ui";
+import {
+  ChevronRightIcon,
+  CalendarIcon,
+  GamesIcon,
+  ResetIcon,
+  SortAscIcon,
+  SortDescIcon,
+} from "./icons";
 
 interface Props {
   username: string;
@@ -14,7 +23,7 @@ interface Props {
   fetchedAt: number | null;
   onSelect: (game: Game) => void;
   onRefresh: () => void;
-  onBack: () => void;
+  onBack?: () => void;
 }
 
 /**
@@ -59,13 +68,13 @@ export function timeControlLabel(g: { timeControl: string; timeClass?: string },
   return `${cls} ${ctrl}`;
 }
 
-function resultBadge(game: Game, youWhite: boolean, t: TFn): { text: string; cls: string } {
+function resultBadge(game: Game, youWhite: boolean, t: TFn): { text: string; cls: string; dot: string } {
   const win = youWhite ? "1-0" : "0-1";
   const loss = youWhite ? "0-1" : "1-0";
-  if (game.result === win) return { text: t("won"), cls: "bg-accent-soft text-accent-soft-text" };
-  if (game.result === loss) return { text: t("lost"), cls: "bg-danger-soft text-danger" };
-  if (game.result === "1/2-1/2") return { text: t("draw"), cls: "bg-btn text-ink-soft" };
-  return { text: "-", cls: "bg-btn text-ink-mute" };
+  if (game.result === win) return { text: t("won"), cls: "text-accent-soft-text", dot: "bg-accent" };
+  if (game.result === loss) return { text: t("lost"), cls: "text-danger", dot: "bg-danger" };
+  if (game.result === "1/2-1/2") return { text: t("draw"), cls: "text-ink-mute", dot: "bg-line-strong" };
+  return { text: "-", cls: "text-ink-faint", dot: "bg-line" };
 }
 
 /** Tab ids: everything, the three online time classes, and long games. */
@@ -120,21 +129,7 @@ export function filterGames<T extends Game>(games: T[], tab: GameTab, range: Tim
   return out;
 }
 
-const icon = (d: string) =>
-  function Icon() {
-    return (
-      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d={d} />
-      </svg>
-    );
-  };
-
-const ArrowDownIcon = icon("M12 5v14 M6 13l6 6 6-6"); // newest first (default)
-const ArrowUpIcon = icon("M12 19V5 M6 11l6-6 6 6"); // oldest first
-const CalendarIcon = icon("M8 2v4 M16 2v4 M3 9h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z");
-const ResetIcon = icon("M6 6l12 12 M18 6L6 18");
-
-export function GameList({ username, games, truncated, busy, fetchedAt, onSelect, onRefresh, onBack }: Props) {
+export function GameList({ username, games, truncated, busy, fetchedAt, onSelect, onRefresh }: Props) {
   const { t, locale } = useI18n();
   // the public index can lag behind by hours: flag it when the newest game in
   // the list looks old, so a no-op refresh doesn't look broken
@@ -182,81 +177,56 @@ export function GameList({ username, games, truncated, busy, fetchedAt, onSelect
   const shown = filterGames(games, tab, range, sortAsc);
   const filtered = shown.length !== games.length;
 
-  const btnCls =
-    "inline-flex items-center justify-center rounded-md bg-btn p-1.5 text-ink-soft transition hover:bg-btn-hover";
   const inputCls =
-    "mt-1 w-full rounded border border-line-strong bg-card-solid px-2 py-1 text-sm text-ink outline-none focus:border-accent";
+    "mt-1 w-full rounded-field border border-line-strong bg-surface px-2.5 py-1.5 text-sm text-ink outline-none focus:border-accent";
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <button
-          onClick={onBack}
-          className="rounded-md px-2 py-1 text-sm text-ink-mute transition hover:bg-btn hover:text-ink-soft"
-        >
-          {t("backArrow")}
-        </button>
-        <h2 className="text-sm text-ink-mute">
-          {t("last30days")} ·{" "}
-          <span className="font-medium text-ink-soft">
-            {filtered
-              ? t("gamesCount", { shown: shown.length, total: games.length })
-              : t("gamesCountAll", { total: games.length })}
-          </span>
-        </h2>
-        <span className="ml-auto flex items-center gap-3">
-          {fetchedAt != null && (
-            <span className="text-xs text-ink-faint">
-              {t("fetchedAt", {
-                time: new Date(fetchedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }),
-              })}
-            </span>
-          )}
-          <button
-            onClick={onRefresh}
-            disabled={busy}
-            className="rounded-md bg-btn px-3 py-1 text-xs text-ink-soft transition hover:bg-btn-hover disabled:opacity-40"
-            title={t("refreshTitle")}
-          >
-            {busy ? t("refreshing") : t("refresh")}
-          </button>
-        </span>
-      </div>
+    <div className="mx-auto w-full max-w-5xl">
+      <PageHeader
+        eyebrow={t("gamesEyebrow")}
+        title={t("gamesTitle")}
+        subtitle={t("gamesSubtitle", { username })}
+        actions={
+          <>
+            {fetchedAt != null && (
+              <span className="text-xs text-ink-faint">
+                {t("fetchedAt", {
+                  time: new Date(fetchedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }),
+                })}
+              </span>
+            )}
+            <Button variant="secondary" onClick={onRefresh} disabled={busy}>
+              {busy && <Spinner className="h-3.5 w-3.5" />}
+              {busy ? t("refreshing") : t("refresh")}
+            </Button>
+          </>
+        }
+      />
 
-      {/* tabs + sort / time-range controls (shared across all tabs) */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="flex rounded-md bg-card p-1 ring-1 ring-line">
-          {GAME_TABS.map((tb) => (
-            <button
-              key={tb.id}
-              onClick={() => setTab(tb.id)}
-              className={`rounded px-3 py-1 text-xs font-medium transition ${
-                tab === tb.id ? "bg-accent-soft text-accent-soft-text" : "text-ink-mute hover:text-ink-soft"
-              }`}
-            >
-              {t(tb.key)}
-            </button>
-          ))}
-        </div>
-
-        <span className="ml-auto flex items-center gap-1.5">
-          <button
-            onClick={() => setSortAsc((v) => !v)}
-            className={btnCls}
-            title={t(sortAsc ? "sortOldest" : "sortNewest")}
-          >
-            {sortAsc ? <ArrowUpIcon /> : <ArrowDownIcon />}
-          </button>
+        <Segmented<GameTab>
+          options={GAME_TABS.map((tb) => ({ id: tb.id, label: t(tb.key) }))}
+          value={tab}
+          onChange={setTab}
+          label={t("gamesTitle")}
+        />
+        <div className="ml-auto flex items-center gap-1.5">
+          <span className="hidden text-xs text-ink-faint sm:inline">
+            {filtered ? t("gamesCount", { shown: shown.length, total: games.length }) : t("gamesCountAll", { total: games.length })}
+          </span>
+          <IconButton label={t(sortAsc ? "sortOldest" : "sortNewest")} onClick={() => setSortAsc((v) => !v)}>
+            {sortAsc ? <SortAscIcon size={17} /> : <SortDescIcon size={17} />}
+          </IconButton>
           <div className="relative" ref={rangePopRef}>
-            <button
+            <IconButton
+              label={t("rangeTitle")}
               onClick={() => setRangeOpen((v) => !v)}
-              className={`${btnCls} ${rangeActive ? "text-accent" : ""}`}
-              title={t("rangeTitle")}
+              className={rangeActive ? "text-accent" : ""}
             >
-              <CalendarIcon />
-            </button>
+              <CalendarIcon size={17} />
+            </IconButton>
             {rangeOpen && rangeIso && (
-              <div className="absolute right-0 top-full z-20 mt-2 w-60 space-y-3 rounded-lg bg-card-solid p-3 shadow-xl ring-1 ring-line-strong">
+              <div className="absolute right-0 top-full z-20 mt-2 w-64 space-y-3 rounded-card border border-line bg-card-solid p-4 shadow-xl">
                 <label className="block text-xs text-ink-mute">
                   {t("from")}
                   <input
@@ -279,94 +249,112 @@ export function GameList({ username, games, truncated, busy, fetchedAt, onSelect
                     className={inputCls}
                   />
                 </label>
-                <p className="text-[11px] text-ink-faint">{t("rangeNote")}</p>
+                <p className="text-[11px] leading-relaxed text-ink-faint">{t("rangeNote")}</p>
+                {rangeActive && (
+                  <Button
+                    variant="ghost"
+                    className="w-full"
+                    onClick={() => minIso && maxIso && setRangeIso({ from: minIso, to: maxIso })}
+                  >
+                    <ResetIcon size={14} /> {t("reset")}
+                  </Button>
+                )}
               </div>
             )}
           </div>
-          {rangeActive && (
-            <button
-              onClick={() => minIso && maxIso && setRangeIso({ from: minIso, to: maxIso })}
-              className="inline-flex items-center gap-1 rounded-md bg-btn px-2 py-1.5 text-xs text-ink-soft transition hover:bg-btn-hover"
-              title={t("resetTitle")}
-            >
-              <ResetIcon /> {t("reset")}
-            </button>
-          )}
-        </span>
+        </div>
       </div>
 
       {truncated && (
-        <div className="mb-3 rounded-md border border-line-strong bg-card px-3 py-2 text-xs text-ink-mute">
+        <div className="mb-3 rounded-card border border-line-strong bg-surface px-4 py-2.5 text-xs text-ink-mute">
           {t("truncatedWarning")}
         </div>
       )}
       {indexStale && (
-        <div className="mb-3 rounded-md border border-line-strong bg-card px-3 py-2 text-xs text-ink-mute">
+        <div className="mb-3 rounded-card border border-line-strong bg-surface px-4 py-2.5 text-xs text-ink-mute">
           {t("staleWarning")}
         </div>
       )}
 
       {busy && (
-        <div className="mb-3 flex items-center gap-2 rounded-md bg-card px-3 py-2 text-sm text-ink-mute ring-1 ring-line">
+        <div className="mb-3 flex items-center gap-2 rounded-card border border-line bg-surface px-4 py-2.5 text-sm text-ink-mute">
           <Spinner className="h-4 w-4" /> {t("fetchingGames")}
         </div>
       )}
 
       {fetchedAt != null && shown.length === 0 && (
-        <div className="mb-3 rounded-md bg-card p-6 text-center text-sm text-ink-mute ring-1 ring-line">
-          {games.length === 0 ? (
-            <p>{t("noGames", { username })}</p>
-          ) : (
-            <p>{t("noGamesFiltered")}</p>
-          )}
-        </div>
+        <Card className="px-6 py-12 text-center">
+          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft text-accent">
+            <GamesIcon size={20} />
+          </div>
+          <p className="text-sm text-ink-mute">
+            {games.length === 0 ? t("noGames", { username }) : t("noGamesFiltered")}
+          </p>
+        </Card>
       )}
 
-      <ul className="space-y-1.5">
-        {shown.map((game) => {
-          const youWhite = game.white.username.toLowerCase() === username.toLowerCase();
-          const badge = resultBadge(game, youWhite, t);
-          const a = game.analysis;
-          return (
-            <li key={game.id}>
-              <button
-                onClick={() => onSelect(game)}
-                className="flex w-full items-center gap-2.5 rounded-md bg-card px-3 py-2.5 text-left ring-1 ring-line transition hover:bg-btn"
-              >
-                <span className={`w-16 shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-semibold ${badge.cls}`}>
-                  {badge.text}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline gap-1.5 truncate text-sm text-ink-soft">
-                    <span className="font-medium text-ink">{youWhite ? game.black.username : game.white.username}</span>
-                    <span className="text-ink-faint">
-                      {youWhite ? "⚪" : "⚫"} · {timeControlLabel(game, t)}
-                    </span>
-                  </span>
-                  <span className="mt-0.5 flex items-center gap-2 truncate text-xs text-ink-faint">
-                    <span>
-                      {new Date(game.utc * 1000).toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric" })}
-                    </span>
-                    {a?.opening?.name && (
-                      <span className="truncate text-amber-600" title={a.opening.name}>
-                        {a.opening.name}
+      {shown.length > 0 && (
+        <Card className="overflow-hidden">
+          <ul>
+            {shown.map((game) => {
+              const youWhite = game.white.username.toLowerCase() === username.toLowerCase();
+              const badge = resultBadge(game, youWhite, t);
+              const a = game.analysis;
+              const acc = a ? (youWhite ? a.whiteAcc : a.blackAcc) : null;
+              return (
+                <li key={game.id} className="border-b border-line last:border-b-0">
+                  <button
+                    onClick={() => onSelect(game)}
+                    className="group flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-btn/60 sm:px-5"
+                  >
+                    <span className={`h-8 w-1 shrink-0 rounded-full ${badge.dot}`} aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className={`text-xs font-semibold ${badge.cls}`}>{badge.text}</span>
+                        <span className="truncate text-sm font-medium text-ink">
+                          {youWhite ? game.black.username : game.white.username}
+                        </span>
+                        <span className="text-xs text-ink-faint">
+                          {youWhite ? t("whiteColor") : t("blackColor")} · {timeControlLabel(game, t)}
+                        </span>
                       </span>
-                    )}
+                      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-faint">
+                        <span>
+                          {new Date(game.utc * 1000).toLocaleDateString(locale, {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </span>
+                        {a?.opening?.name && <span className="truncate text-ink-mute">{a.opening.name}</span>}
+                      </span>
+                    </span>
+                    <span className="hidden shrink-0 text-right sm:block">
+                      {acc != null ? (
+                        <>
+                          <span className="block font-mono text-sm text-ink-soft">{acc}%</span>
+                          <span className="block text-[10px] uppercase tracking-wider text-ink-faint">{t("accuracy")}</span>
+                        </>
+                      ) : (
+                        <span className="rounded-full bg-btn px-2 py-1 text-[10px] text-ink-faint">{t("notAnalyzed")}</span>
+                      )}
+                    </span>
                     {a && (
                       <span
-                        className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent-soft-text"
+                        className="hidden shrink-0 rounded-full bg-accent-soft px-2 py-1 text-[10px] font-medium text-accent-soft-text md:block"
                         title={t("cachedTitle", { engine: a.engine, mode: a.mode })}
                       >
-                        {t("analyzed")} · {youWhite ? "W" : "B"} {youWhite ? a.whiteAcc : a.blackAcc}%
+                        {t("cachedShort")}
                       </span>
                     )}
-                  </span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                    <ChevronRightIcon size={17} className="shrink-0 text-ink-faint transition group-hover:text-accent" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
     </div>
   );
 }
