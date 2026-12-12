@@ -82,6 +82,66 @@ const json = (data: unknown, status = 200, headers: Record<string, string> = {})
     headers: { "content-type": "application/json", ...ISOLATION_HEADERS, ...headers },
   });
 
+// --- static-file HTTP caching ---------------------------------------------
+// Without Cache-Control browsers re-download the multi-MB Stockfish WASM on
+// every visit (mobile especially). Policy per URL class:
+//   - /sw.js, /, /index.html  -> no-cache (must revalidate: the service
+//     worker and the app shell have to pick up new deploys promptly)
+//   - /assets/*               -> content-hashed by Vite, safe to cache for a
+//     year and never revalidate
+//   - /stockfish-lite/*, /stockfish-full/* -> must-revalidate + strong ETag +
+//     Last-Modified, so a revalidation is a tiny 304 instead of a 7 MB
+//     re-download (the engine itself is updated out-of-band)
+//   - everything else         -> public, max-age=3600
+// The ISOLATION_HEADERS (COOP/COEP) ride along on every static response, as
+// before. Exported pure helpers so the rules are unit-testable.
+
+// exported for tests (tests/server-static.test.ts)
+export function staticCacheControl(pathname: string): string {
+  if (pathname === "/sw.js" || pathname === "/" || pathname === "/index.html") {
+    return "no-cache";
+  }
+  if (pathname.startsWith("/assets/")) return "public, max-age=31536000, immutable";
+  if (pathname.startsWith("/stockfish-lite/") || pathname.startsWith("/stockfish-full/")) {
+    return "public, max-age=0, must-revalidate";
+  }
+  return "public, max-age=3600";
+}
+
+// strong ETag from (size, mtimeMs) - stable across requests, changes when the
+// file changes on disk (rebuild/redeploy). Quoted, per RFC 9110.
+// exported for tests (tests/server-static.test.ts)
+export function staticEtag(size: number, mtimeMs: number): string {
+  return `"${Math.round(size).toString(16)}-${Math.round(mtimeMs).toString(16)}"`;
+}
+
+// headers for a static response (no body): cache policy + ETag + Last-Modified
+// + the COOP/COEP isolation headers. `req` is accepted for API symmetry with
+// the caller (which also uses it for the If-None-Match check via isNotModified).
+// exported for tests (tests/server-static.test.ts)
+export function staticFileHeaders(
+  req: Request,
+  pathname: string,
+  size: number,
+  mtimeMs: number,
+): Record<string, string> {
+  void req;
+  return {
+    ...ISOLATION_HEADERS,
+    "cache-control": staticCacheControl(pathname),
+    etag: staticEtag(size, mtimeMs),
+    "last-modified": new Date(mtimeMs).toUTCString(),
+  };
+}
+
+// If-None-Match conditional request handling: exact ETag match or `*`.
+// exported for tests (tests/server-static.test.ts)
+export function isNotModified(req: Request, etag: string): boolean {
+  const inm = req.headers.get("if-none-match");
+  if (!inm) return false;
+  return inm.split(",").some((v) => v.trim() === etag || v.trim() === "*");
+}
+
 // --- request-body guard ---------------------------------------------------
 // The API is unauthenticated (LAN app); cap body size so a hostile client
 // cannot exhaust server memory with a huge JSON payload. Analysis payloads
@@ -455,7 +515,12 @@ serve({
       return new Response("not found", { status: 404, headers: ISOLATION_HEADERS });
     }
     if (existsSync(full) && statSync(full).isFile()) {
-      return new Response(Bun.file(full), { headers: ISOLATION_HEADERS });
+      const st = statSync(full);
+      const headers = staticFileHeaders(req, rel, st.size, st.mtimeMs);
+      if (isNotModified(req, headers.etag)) {
+        return new Response(null, { status: 304, headers });
+      }
+      return new Response(Bun.file(full), { headers });
     }
     // A missing ASSET (anything with a file extension, e.g. /favicon-32.png)
     // must 404, never fall back to index.html: browsers cache that 200-HTML
@@ -467,7 +532,13 @@ serve({
     if (!existsSync(index)) {
       return new Response("run `bun run build` first", { status: 503, headers: ISOLATION_HEADERS });
     }
-    return new Response(Bun.file(index), { headers: ISOLATION_HEADERS });
+    // SPA fallback: same caching policy as /index.html itself (no-cache + ETag)
+    const stIndex = statSync(index);
+    const indexHeaders = staticFileHeaders(req, "/index.html", stIndex.size, stIndex.mtimeMs);
+    if (isNotModified(req, indexHeaders.etag)) {
+      return new Response(null, { status: 304, headers: indexHeaders });
+    }
+    return new Response(Bun.file(index), { headers: indexHeaders });
   },
 });
 
