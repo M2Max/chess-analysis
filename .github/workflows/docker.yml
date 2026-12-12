@@ -96,8 +96,10 @@ jobs:
         run: |
           if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
             echo "version=dev" >> "$GITHUB_OUTPUT"
+            echo "latest=true" >> "$GITHUB_OUTPUT"
           else
             echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "latest=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Log in to GitHub Container Registry
@@ -108,17 +110,29 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create multi-arch manifest (latest + sha + version)
+        id: manifest
         run: |
           sha="${GITHUB_SHA}"
           ver="${{ steps.ver.outputs.version }}"
-          for tag in latest "sha-${sha}" "${ver}"; do
+          tags=("sha-${sha}" "${ver}")
+          # `latest` belongs to main only: a tag pushed later must not
+          # move the default tag backwards.
+          if [ "${{ steps.ver.outputs.latest }}" = "true" ]; then
+            tags=("latest" "${tags[@]}")
+          fi
+          for tag in "${tags[@]}"; do
             docker buildx imagetools create \
               -t "${IMAGE}:${tag}" \
               "${IMAGE}:${tag}-amd64" \
               "${IMAGE}:${tag}-arm64" \
               && echo "manifest ${tag} OK"
           done
+          echo "check_tag=${tags[0]}" >> "$GITHUB_OUTPUT"
 
-      - name: Smoke check (inspect multi-arch manifest)
+      - name: Verify the published manifest has both Linux architectures
         run: |
-          docker buildx imagetools inspect "${IMAGE}:latest" | sed -n '1,8p'
+          tag="${{ steps.manifest.outputs.check_tag }}"
+          docker buildx imagetools inspect "${IMAGE}:${tag}" | tee /tmp/chess-manifest.txt
+          grep -q "linux/amd64" /tmp/chess-manifest.txt
+          grep -q "linux/arm64" /tmp/chess-manifest.txt
+          echo "linux/amd64 + linux/arm64 present in ${IMAGE}:${tag}"
