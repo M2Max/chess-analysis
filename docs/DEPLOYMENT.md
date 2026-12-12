@@ -16,7 +16,14 @@ the [README](../README.md).
   `docker compose up -d`.
   (32-bit Raspberry Pi 3 / Zero are not supported: the Bun runtime has no
   `arm/v7` builds.)
-- **Self-hosted registry (e.g. Gitea on the LAN):** build locally and push:
+
+  GHCR packages start **private**. Either make `chess-analysis` public once
+  (GitHub → your profile → Packages → `chess-analysis` → Package settings
+  → Change visibility → Public) or keep it private and log in on the host
+  with a PAT that has `read:packages`. Only a deployment whose image is
+  `ghcr.io/<owner>/chess-analysis` follows these automatic builds.
+- **Self-hosted registry (e.g. Gitea on the LAN):** images on a LAN
+  registry are **not** updated by GitHub Actions. Build locally and push:
 
 ```bash
 export REGISTRY=<host:port>/<user>   # must be exported (bun run doesn't expand var prefixes)
@@ -26,6 +33,21 @@ bun run docker:push
 ```
 
   Then deploy with `REGISTRY=<host:port>/<user> docker compose up -d`.
+
+### Is the running image the latest build?
+
+Compare the deployed image tag/digest with the registry, and check that
+both Linux platforms are present in the published manifest:
+
+```bash
+docker buildx imagetools inspect ghcr.io/<owner>/chess-analysis:latest
+# Expected: Platform linux/amd64 and Platform linux/arm64
+docker image inspect <local-image> --format '{{index .RepoDigests 0}}'
+```
+
+The GitHub Actions `manifest` job now fails if either platform is missing,
+and `latest` only moves on pushes to `main` (a later `v*` tag cannot move it
+backwards).
 
 ### Deploy on TrueNAS Scale
 

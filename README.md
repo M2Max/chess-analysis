@@ -37,6 +37,9 @@ making you play the lines. No server computation, no API keys.
   that player's stored data)
 - 🧠 In-browser Stockfish 18 WASM analysis - Lite (~7 MB, instant) or Full
   (~113 MB, strongest) net, single- or multi-threaded (auto-detected)
+- 💾 Engine cache: the selected build is stored on the device by a service
+  worker, so later reviews start without downloading it again (even over
+  Tailscale); the first download shows bytes, percentage and time left
 - 🎯 Review-style move categories: `!!` brilliant · `!` great · `★` best ·
   `👍` excellent · `✓` good · `!?` inaccuracy · `?` mistake · `??` blunder ·
   `✕` missed win
@@ -97,6 +100,13 @@ version).
 docker login ghcr.io   # token with packages: read
 docker compose up -d   # or: REGISTRY=<host:port>/<user> for a LAN registry
 ```
+
+The GHCR package is private by default. To pull it without credentials,
+make the package public once (GitHub → your profile → Packages →
+`chess-analysis` → Package settings → Change visibility). A deployment
+that pulls from a self-hosted registry keeps whatever image was pushed
+there: point it at `ghcr.io/<owner>/chess-analysis:latest` if you want it
+to follow the automatic builds.
 
 Full guide (TrueNAS Scale custom app, self-signed HTTPS, insecure-registry
 script, data backup): **[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)**

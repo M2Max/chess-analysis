@@ -69,6 +69,39 @@ spawn (`new Worker("stockfish.worker.js")`); the builds are self-contained
 loaders, so `scripts/fetch-engine.ts` copies the multi loader as
 `stockfish.worker.js`.
 
+### Engine cache and progress
+
+The engine files are served by the app (same origin, required for the Web
+Worker + COOP/COEP setup), not from a third-party CDN. Stockfish's official
+distribution is the npm package the build already uses; fetching the same
+bytes from a CDN would not remove the download and cross-origin worker
+scripts would be blocked without an extra blob shim. To avoid downloading
+them again after the browser evicts its HTTP cache:
+
+- `public/sw.js` is a narrow service worker: it intercepts only
+  `/stockfish-lite/` and `/stockfish-full/` GETs and serves them cache-first
+  from Cache Storage (`chess-analysis-engine-v1`); every other request goes
+  to the network. It is registered only in production and only on a secure
+  context (the HTTPS deployment).
+- `src/engine/preload.ts` downloads the selected build (loader + wasm, plus
+  the pthread worker for multi), reports bytes / speed / ETA, and stores the
+  responses in the same cache. `prepareEngine()` in `src/engine/engine.ts`
+  waits for the service worker to control the page before the Stockfish
+  worker starts, so the worker's requests hit the cache.
+- The cache is versioned by the Stockfish package version
+  (`__STOCKFISH_VERSION__`, injected by `vite.config.ts`): upgrading the npm
+  package clears the engine caches once. Clearing site data still removes
+  them, of course.
+- The server also sends `ETag` + `Cache-Control: must-revalidate` for the
+  engine directories, so even a browser without service-worker support
+  revalidates with a tiny 304 instead of re-downloading 7 MB.
+- The review overlay shows a progress bar with byte counts and ETA while the
+  first download runs; later reviews mark the engine ready immediately.
+- The cache belongs to one origin. Use the same `https://host:port` at home
+  and over Tailscale: `http://` vs `https://`, a different IP or a different
+  hostname are separate browser origins with separate caches. On iPhone, add
+  the app to the Home Screen: Safari can evict script-writable storage
+  (including the Cache API) after seven days for regular tabs.
 
 ## How it works
 
