@@ -112,4 +112,26 @@ describe("service worker contract", () => {
     expect(sw).toContain("skipWaiting()");
     expect(sw).toContain("clients.claim()");
   });
+
+  test("the engine response body is not held back by cache.put", async () => {
+    const path = join(import.meta.dir, "..", "public", "sw.js");
+    const sw = await Bun.file(path).text();
+    // the SW must return the network response immediately; awaiting the
+    // cache write here stalls the full 113 MB wasm progress bar
+    expect(sw).toContain("x-chess-analysis-engine-preload");
+    expect(sw).toContain("event.waitUntil(cache.put");
+    expect(sw).not.toContain("await cache.put");
+  });
+
+  test("the preloader starts its cache write before reading the body", async () => {
+    const path = join(import.meta.dir, "..", "src", "engine", "preload.ts");
+    const preload = await Bun.file(path).text();
+    expect(preload).toContain('[PRELOAD_HEADER]: "1"');
+    const putAt = preload.indexOf("cache.put(url, toCache)");
+    const readerAt = preload.indexOf("res.body?.getReader()");
+    expect(putAt).toBeGreaterThan(-1);
+    expect(readerAt).toBeGreaterThan(-1);
+    expect(putAt).toBeLessThan(readerAt);
+    expect(preload).toContain("await cachePut;");
+  });
 });

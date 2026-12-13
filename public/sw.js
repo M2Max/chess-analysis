@@ -15,6 +15,8 @@
 const CACHE = "chess-analysis-engine-v1";
 /** Cache-name prefix - older engine caches are purged on activate. */
 const CACHE_PREFIX = "chess-analysis-engine-";
+/** Set by the in-page preloader, which owns the cache write for its fetch. */
+const PRELOAD_HEADER = "x-chess-analysis-engine-preload";
 /** Only these same-origin paths are cache-first (the Stockfish builds). */
 const ENGINE_PATHS = ["/stockfish-lite/", "/stockfish-full/"];
 
@@ -65,15 +67,14 @@ self.addEventListener("fetch", (event) => {
       const hit = await cache.match(request, { ignoreSearch: true });
       if (hit) return hit;
 
+      const preloading = request.headers.get(PRELOAD_HEADER) === "1";
       const response = await fetch(request);
-      // only cache successful, complete responses (a partial stream would be
-      // served forever from the cache)
-      if (response.ok && response.type === "basic") {
-        try {
-          await cache.put(request, response.clone());
-        } catch {
-          // quota exceeded / no-store: the network copy is still served
-        }
+      // The preloader owns its own cache write: it must receive the body
+      // immediately so it can stream progress while it caches. For every
+      // other engine request, cache in the background; awaiting the cache
+      // write here would hold back the 113 MB full-engine response body.
+      if (!preloading && response.ok && response.type === "basic") {
+        event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
       }
       return response;
     })(),

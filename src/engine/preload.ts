@@ -27,6 +27,8 @@ const CACHE_VERSION_KEY = "chess-analysis.engine-cache-version";
 const EMIT_INTERVAL_MS = 100;
 /** EMA weight of the newest speed sample. */
 const SPEED_SMOOTHING = 0.2;
+/** Tells the service worker this fetch owns its own cache write. */
+const PRELOAD_HEADER = "x-chess-analysis-engine-preload";
 
 export type EngineVariant = "single" | "multi";
 
@@ -307,7 +309,9 @@ async function run(kind: EngineKind, variant: EngineVariant): Promise<void> {
 
   try {
     for (const url of missing) {
-      const res = await fetch(url);
+      // This request owns its cache write (see the service worker): the worker
+      // must stream the body back rather than waiting for cache.put() first.
+      const res = await fetch(url, { headers: { [PRELOAD_HEADER]: "1" } });
       if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
       // HEAD may have failed or been forbidden: take the declared size from
       // the GET now so the bar can still become determinate.
@@ -317,8 +321,14 @@ async function run(kind: EngineKind, variant: EngineVariant): Promise<void> {
         total += declared;
         set(key, { total });
       }
-      // clone BEFORE consuming the body: cache.put() needs an intact copy
+      // Clone BEFORE consuming the body: cache.put() needs an intact copy.
+      // Start the write now, while the body is still arriving. Deferring it
+      // until the reader loop ends makes the stream tee hold the full 113 MB
+      // full-engine wasm and freezes the progress bar until it is complete.
       const toCache = cache ? res.clone() : null;
+      const cachePut = cache && toCache
+        ? cache.put(url, toCache).catch(() => {})
+        : Promise.resolve();
 
       const reader = res.body?.getReader();
       if (!reader) {
@@ -344,15 +354,9 @@ async function run(kind: EngineKind, variant: EngineVariant): Promise<void> {
         emitProgress(true);
       }
 
-      if (cache && toCache) {
-        // awaited on purpose: the worker must find the asset cached before we
-        // report ready (and before it starts fetching)
-        try {
-          await cache.put(url, toCache);
-        } catch {
-          /* private mode / quota: the network copy is still served */
-        }
-      }
+      // Keep the cache-before-ready guarantee: wait for the write started
+      // above before the worker starts fetching this asset.
+      await cachePut;
     }
 
     set(key, {
