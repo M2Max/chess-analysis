@@ -67,6 +67,10 @@
   --color-sel-ring: var(--sel-ring);
   --color-branch: var(--branch);
   --color-score: var(--score);
+  /* fixed white/black advantage colours: the light value must never become
+     the dark value when the theme switches */
+  --color-eval-white: var(--chart-light);
+  --color-eval-black: var(--chart-dark);
   --color-board: var(--board-frame);
   --font-sans: var(--font-ui);
   --font-display: var(--display-font);
