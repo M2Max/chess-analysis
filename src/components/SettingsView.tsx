@@ -47,8 +47,22 @@ export function SettingsView({ settings, onChange, onDemo }: Props) {
 
   const download = () => {
     setCleared(false);
-    void prepareEngine(settings.engine, settings.threads).catch(() => {});
+    // the failure is rendered from `load.error` below; the log keeps the stack
+    void prepareEngine(settings.engine, settings.threads).catch((e: unknown) => {
+      console.warn("[engine] asset download failed", e);
+    });
   };
+
+  /**
+   * Cache API + service worker need a secure context. Without them the engine
+   * still downloads, but never persists (re-downloaded on every visit) and the
+   * multi-threaded build stays off - worth saying out loud instead of letting
+   * the download look broken.
+   */
+  const cacheUsable =
+    typeof caches !== "undefined" &&
+    typeof window !== "undefined" &&
+    window.isSecureContext === true;
 
   const labelCls = "eyebrow mb-2 block";
   const fieldCls =
@@ -171,6 +185,16 @@ export function SettingsView({ settings, onChange, onDemo }: Props) {
               <div className="mt-3">
                 <EngineProgress state={load} className="!bg-surface" />
               </div>
+            )}
+            {/* a failed download used to snap straight back to this button with
+                no explanation - name the failure and keep the button as retry */}
+            {load.status === "error" && (
+              <p className="mt-3 text-xs text-danger">
+                {t("engineDownloadFailed", { message: load.error ?? t("reviewFailed") })}
+              </p>
+            )}
+            {!cacheUsable && (
+              <p className="mt-3 text-xs text-ink-faint">{t("engineNoCache")}</p>
             )}
           </div>
         </Card>

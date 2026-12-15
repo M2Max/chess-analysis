@@ -204,6 +204,18 @@ function now(): number {
 
 // ------------------------------------------------------------------- the download
 
+/**
+ * Error text for a failed download. Network failures carry no URL at all
+ * (`TypeError: Failed to fetch`), which tells the user nothing about which
+ * asset broke - append it. HTTP failures already name the URL: leave them be.
+ * Exported for tests.
+ */
+export function describeEngineError(detail: string, url: string): string {
+  const msg = detail.trim();
+  if (!msg) return url;
+  return msg.includes(url) ? msg : `${msg} (${url})`;
+}
+
 async function headSize(url: string): Promise<number> {
   try {
     const res = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(5000) });
@@ -292,6 +304,8 @@ async function run(kind: EngineKind, variant: EngineVariant): Promise<void> {
 
   let speed: number | null = null;
   let lastEmit = 0;
+  /** asset the loop is fetching - named in the error so the user sees which one broke */
+  let currentUrl = missing[0] ?? "";
 
   const emitProgress = (force: boolean): void => {
     const t = now();
@@ -309,6 +323,7 @@ async function run(kind: EngineKind, variant: EngineVariant): Promise<void> {
 
   try {
     for (const url of missing) {
+      currentUrl = url;
       // This request owns its cache write (see the service worker): the worker
       // must stream the body back rather than waiting for cache.put() first.
       const res = await fetch(url, { headers: { [PRELOAD_HEADER]: "1" } });
@@ -369,13 +384,14 @@ async function run(kind: EngineKind, variant: EngineVariant): Promise<void> {
       error: null,
     });
   } catch (e) {
+    const error = describeEngineError(e instanceof Error ? e.message : String(e), currentUrl);
     set(key, {
       status: "error",
       bytesPerSecond: null,
       etaSeconds: null,
-      error: e instanceof Error ? e.message : String(e),
+      error,
     });
-    throw e;
+    throw new Error(error);
   }
 }
 

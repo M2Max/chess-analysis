@@ -145,6 +145,14 @@ const STRINGS = {
     en: "No engine downloaded on this device yet.",
   },
   engineDownload: { it: "Scarica il motore", en: "Download engine" },
+  engineDownloadFailed: {
+    it: "Download del motore non riuscito: {message}",
+    en: "Engine download failed: {message}",
+  },
+  engineNoCache: {
+    it: "Pagina non in contesto sicuro (serve https://<host:port> con un certificato attendibile): il motore non viene messo in cache e va riscaricato a ogni accesso, e lo Stockfish multithread resta disattivato.",
+    en: "Page is not a secure context (needs https://<host:port> with a trusted certificate): the engine cannot be cached and is re-downloaded on every visit, and the multi-threaded Stockfish stays off.",
+  },
   engineClear: { it: "Svuota la cache", en: "Clear cache" },
   dataLabel: { it: "Dati e privacy", en: "Data & privacy" },
   dataNote: {

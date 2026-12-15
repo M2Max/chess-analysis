@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import {
   ENGINE_CACHE_NAME,
+  describeEngineError,
   engineAssetUrls,
   formatBytes,
   formatEta,
@@ -133,5 +134,22 @@ describe("service worker contract", () => {
     expect(readerAt).toBeGreaterThan(-1);
     expect(putAt).toBeLessThan(readerAt);
     expect(preload).toContain("await cachePut;");
+  });
+});
+
+describe("describeEngineError", () => {
+  const url = "/stockfish-full/stockfish-multi.wasm";
+
+  test("names the asset for a URL-less network failure", () => {
+    expect(describeEngineError("Failed to fetch", url)).toBe(`Failed to fetch (${url})`);
+  });
+
+  test("does not duplicate the URL an HTTP failure already carries", () => {
+    const msg = `HTTP 404 for ${url}`;
+    expect(describeEngineError(msg, url)).toBe(msg);
+  });
+
+  test("an empty message collapses to the asset path", () => {
+    expect(describeEngineError("   ", url)).toBe(url);
   });
 });

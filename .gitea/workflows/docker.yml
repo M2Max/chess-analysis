@@ -1,0 +1,90 @@
+name: gitea-image
+
+# Gitea-only image build. The public GitHub mirror keeps using
+# .github/workflows/docker.yml; this workflow builds one native amd64 image
+# and pushes it to the Gitea container registry.
+#
+# Required repository variables (Settings -> Actions -> Variables):
+#   REGISTRY    <host:port>
+#   IMAGE_NAME  <host:port>/<owner>/<image>
+#
+# Optional repository secret:
+#   REGISTRY_TOKEN personal access token with write:package
+#
+# If REGISTRY_TOKEN is absent, the built-in GITEA_TOKEN is used. That works
+# on Gitea 28+ because the job requests packages: write.
+#
+# The runner's Docker daemon must trust the Gitea registry certificate. The
+# gitea-act-runner config mounts the CA at
+# /etc/docker/certs.d/<host:port>/ca.crt inside the job container.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: gitea-image-${{ gitea.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ${{ vars.REGISTRY }}
+  IMAGE: ${{ vars.IMAGE_NAME }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check registry configuration
+        run: |
+          test -n "$REGISTRY" || { echo "ERROR: set the REGISTRY repository variable"; exit 1; }
+          test -n "$IMAGE" || { echo "ERROR: set the IMAGE_NAME repository variable"; exit 1; }
+
+      - name: Set image tags
+        id: meta
+        run: |
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            echo "version=latest" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+          echo "sha=sha-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+        with:
+          # Use the daemon's BuildKit: pushes go through the same Docker
+          # daemon that already trusts the Gitea registry CA.
+          driver: docker
+
+      - name: Log in to the Gitea registry
+        env:
+          REGISTRY_HOST: ${{ env.REGISTRY }}
+          REGISTRY_USER: ${{ gitea.actor }}
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        run: |
+          set -eu
+          TOKEN="${REGISTRY_TOKEN:-$GITEA_TOKEN}"
+          if [ -z "$TOKEN" ]; then
+            echo "::error::No registry token available: set REGISTRY_TOKEN (PAT with write:package)."
+            exit 1
+          fi
+          printf '%s' "$TOKEN" | docker login "$REGISTRY_HOST" -u "$REGISTRY_USER" --password-stdin
+
+      - name: Build and push linux/amd64
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.meta.outputs.version }}
+            ${{ env.IMAGE }}:${{ steps.meta.outputs.sha }}
